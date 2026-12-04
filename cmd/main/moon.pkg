@@ -1,0 +1,12 @@
+import {
+  "MoonBitNine/moonshell/src/exec" @exec,
+  "MoonBitNine/moonshell/src/native" @native,
+  "MoonBitNine/moonshell/src/vfs" @vfs,
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+  "moonbitlang/x/fs" @fs,
+}
+
+pkgtype(kind: "executable")

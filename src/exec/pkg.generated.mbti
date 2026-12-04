@@ -1,0 +1,142 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "MoonBitNine/moonshell/src/exec"
+
+import {
+  "MoonBitNine/moonshell/src/parser",
+  "MoonBitNine/moonshell/src/vfs",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/hashmap",
+}
+
+// Values
+pub fn builtin_names() -> Array[String]
+
+pub fn command_tree(Array[@parser.Command]) -> Json
+
+pub fn command_tree_from_script(String) -> Json raise @parser.ParseError
+
+pub fn no_external(String, Array[String], Bytes, Int32) -> (Int32, Bytes, Bytes)
+
+pub fn registry() -> @hashmap.HashMap[String, BuiltinSpec]
+
+// Errors
+
+// Types and methods
+pub(all) struct BudgetSnapshot {
+  commands_run : Int32
+  max_commands : Int32
+  output_bytes : Int32
+  max_output_bytes : Int32
+  function_depth : Int32
+  max_function_depth : Int32
+  parse_depth : Int32
+  max_parse_depth : Int32
+} derive(Eq, @debug.Debug)
+pub fn BudgetSnapshot::equal(Self, Self) -> Bool
+pub fn BudgetSnapshot::not_equal(Self, Self) -> Bool
+pub fn BudgetSnapshot::to_repr(Self) -> @debug.Repr
+
+pub(all) struct BuiltinSpec {
+  name : String
+  run : (Shell, Array[String], Bytes) -> CmdResult?
+} derive(@debug.Debug)
+pub fn BuiltinSpec::to_repr(Self) -> @debug.Repr
+
+pub(all) struct CmdResult {
+  status : Int32
+  stdout : Bytes
+  stderr : Bytes
+} derive(Eq, @debug.Debug)
+pub fn CmdResult::equal(Self, Self) -> Bool
+pub fn CmdResult::not_equal(Self, Self) -> Bool
+pub fn CmdResult::to_repr(Self) -> @debug.Repr
+
+pub(all) struct ExecResult {
+  status : Int32
+  stdout : Bytes
+  stderr : Bytes
+  trace : Array[TraceEvent]
+  elapsed_us : Double
+  commands_run : Int32
+  output_bytes : Int32
+  budgets : BudgetSnapshot
+  termination_reason : String
+} derive(Eq, @debug.Debug)
+pub fn ExecResult::equal(Self, Self) -> Bool
+pub fn ExecResult::not_equal(Self, Self) -> Bool
+pub fn ExecResult::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Shell {
+  config : ShellConfig
+  mut vars : @hashmap.HashMap[String, String]
+  mut funcs : @hashmap.HashMap[String, Array[@parser.Command]]
+  mut func_paths : @hashmap.HashMap[String, String]
+  mut aliases : @hashmap.HashMap[String, String]
+  mut readonly_vars : @hashmap.HashMap[String, Bool]
+  mut last_status : Int32
+  mut commands_run : Int32
+  mut output_bytes : Int32
+  mut output_exceeded : Bool
+  mut trace : Array[TraceEvent]
+  mut fs : @vfs.MemoryFS
+  mut cwd : String
+  mut positional : Array[String]
+  mut loop_depth : Int32
+  mut break_requested : Bool
+  mut continue_requested : Bool
+  mut exit_requested : Bool
+  mut return_requested : Bool
+  mut umask : String
+  mut input_data : Bytes
+  mut input_pos : Int32
+  mut function_depth : Int32
+  mut parse_depth : Int32
+  mut termination_reason : String
+  mut trace_stage : String
+  mut trace_stdout_visible : Bool
+  mut trace_stderr_visible : Bool
+  mut base_fs_revision : Int32
+} derive(@debug.Debug)
+pub fn Shell::budget_snapshot(Self) -> BudgetSnapshot
+pub fn Shell::default() -> Self
+pub fn Shell::filesystem(Self) -> @vfs.MemoryFS
+pub fn Shell::new(ShellConfig) -> Self
+pub fn Shell::run(Self, Array[@parser.Command]) -> ExecResult
+pub fn Shell::run_script(Self, String) -> ExecResult
+pub fn Shell::set_fs(Self, @vfs.MemoryFS) -> Unit
+pub fn Shell::set_parse_depth(Self, Int32) -> Unit
+pub fn Shell::set_stdin(Self, Bytes) -> Unit
+pub fn Shell::to_repr(Self) -> @debug.Repr
+
+pub(all) struct ShellConfig {
+  virtual_fs : Bool
+  allow_external : Bool
+  max_commands : Int32
+  max_output_bytes : Int32
+  external_runner : (String, Array[String], Bytes, Int32) -> (Int32, Bytes, Bytes)
+} derive(@debug.Debug)
+pub fn ShellConfig::to_repr(Self) -> @debug.Repr
+
+pub(all) struct TraceEvent {
+  kind : String
+  detail : String
+  status : Int32
+  sequence : Int32
+  command : Int32
+  stage : String
+  node_id : String
+  stdout_delta : String
+  stderr_delta : String
+  vfs_changes : Array[@vfs.FsChange]
+  fs_revision : Int32
+  budgets : BudgetSnapshot
+  termination_reason : String
+} derive(Eq, @debug.Debug)
+pub fn TraceEvent::equal(Self, Self) -> Bool
+pub fn TraceEvent::not_equal(Self, Self) -> Bool
+pub fn TraceEvent::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+pub type CommandList = Array[@parser.Command]
+
+// Traits

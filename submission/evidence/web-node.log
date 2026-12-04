@@ -1,0 +1,2 @@
+$ node test/web_node_check.mjs
+moonshell wasm smoke: expansion, redirection, virtual fs, trace

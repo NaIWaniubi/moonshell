@@ -1,0 +1,97 @@
+{
+  "tool": "moonshell-bench",
+  "binary": "E:\\myzcode\\.zcode\\workspace\\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\\moonbit-nine\\moonshell\\_build\\native\\release\\build\\cmd\\main\\main.exe",
+  "results": [
+    {
+      "name": "simple-1000",
+      "commands": 1000,
+      "repeats": 3,
+      "samples_seconds": [
+        0.04786350000358652,
+        0.03624679999484215,
+        0.03519330000563059
+      ],
+      "median_seconds": 0.03624679999484215,
+      "commands_per_second": 27588.642311660562,
+      "output_bytes": 0
+    },
+    {
+      "name": "loop-1000",
+      "commands": 3000,
+      "repeats": 3,
+      "samples_seconds": [
+        0.051015300006838515,
+        0.0786975000082748,
+        0.048006899989559315
+      ],
+      "median_seconds": 0.051015300006838515,
+      "commands_per_second": 58805.88763758823,
+      "output_bytes": 0
+    },
+    {
+      "name": "simple-5000",
+      "commands": 5000,
+      "repeats": 3,
+      "samples_seconds": [
+        0.07375299998966511,
+        0.0712201999995159,
+        0.06779679999453947
+      ],
+      "median_seconds": 0.0712201999995159,
+      "commands_per_second": 70204.80144725775,
+      "output_bytes": 0
+    },
+    {
+      "name": "loop-5000",
+      "commands": 15000,
+      "repeats": 3,
+      "samples_seconds": [
+        0.12647410000499804,
+        0.13153590000001714,
+        0.11718370000016876
+      ],
+      "median_seconds": 0.12647410000499804,
+      "commands_per_second": 118601.35790179354,
+      "output_bytes": 0
+    },
+    {
+      "name": "simple-20000",
+      "commands": 20000,
+      "repeats": 3,
+      "samples_seconds": [
+        0.1875277999934042,
+        0.1702213000098709,
+        0.16645319999952335
+      ],
+      "median_seconds": 0.1702213000098709,
+      "commands_per_second": 117494.10913228971,
+      "output_bytes": 0
+    },
+    {
+      "name": "loop-20000",
+      "commands": 60000,
+      "repeats": 3,
+      "samples_seconds": [
+        0.417481599986786,
+        0.43167540000285953,
+        0.4265315999946324
+      ],
+      "median_seconds": 0.4265315999946324,
+      "commands_per_second": 140669.5307000819,
+      "output_bytes": 0
+    },
+    {
+      "name": "output-20000",
+      "commands": 20000,
+      "repeats": 3,
+      "samples_seconds": [
+        0.2678816999978153,
+        0.37425869998696726,
+        0.3793950999970548
+      ],
+      "median_seconds": 0.37425869998696726,
+      "commands_per_second": 53438.97149403997,
+      "output_bytes": 40000
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "status": 0,
+  "stdout": "hi\n",
+  "stderr": "",
+  "trace": [
+    {
+      "kind": "command",
+      "detail": "echo hi",
+      "status": 0
+    },
+    {
+      "kind": "pipeline",
+      "detail": "stage 1/2: echo hi",
+      "status": 0
+    },
+    {
+      "kind": "command",
+      "detail": "cat",
+      "status": 0
+    },
+    {
+      "kind": "pipeline",
+      "detail": "stage 2/2: cat",
+      "status": 0
+    }
+  ],
+  "metrics": {
+    "elapsed_us": 49.3,
+    "commands_run": 2,
+    "output_bytes": 6
+  },
+  "fs": {
+    "files": {},
+    "dirs": [
+      "/tmp",
+      "/"
+    ]
+  },
+  "ast": [
+    {
+      "kind": "pipeline",
+      "label": "2 stages",
+      "children": [
+        {
+          "kind": "simple",
+          "label": "echo hi",
+          "children": []
+        },
+        {
+          "kind": "simple",
+          "label": "cat",
+          "children": []
+        }
+      ]
+    }
+  ]
+}

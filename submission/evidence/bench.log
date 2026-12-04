@@ -1,0 +1,8 @@
+$ bench repeats=3
+simple-1000: median=0.032525s commands/s=30745.2 bytes=0
+loop-1000: median=0.036949s commands/s=81193.7 bytes=0
+simple-5000: median=0.052234s commands/s=95722.9 bytes=0
+loop-5000: median=0.104433s commands/s=143632.5 bytes=0
+simple-20000: median=0.154512s commands/s=129440.0 bytes=0
+loop-20000: median=0.472836s commands/s=126893.8 bytes=0
+output-20000: median=0.298605s commands/s=66978.0 bytes=40000

@@ -1,0 +1,13 @@
+{
+  "trace_events": 10,
+  "ast_nodes": 7,
+  "first_step": "事件 1 / 10",
+  "output_attack_termination": "终止原因：输出预算",
+  "mobile_overflow_px": 0,
+  "console_errors": [],
+  "page_errors": [],
+  "screenshots": [
+    "submission/evidence/execution-replay-desktop.png",
+    "submission/evidence/execution-replay-mobile.png"
+  ]
+}

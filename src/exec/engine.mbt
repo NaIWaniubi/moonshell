@@ -1,0 +1,1018 @@
+pub(all) struct ShellConfig {
+  virtual_fs : Bool
+  allow_external : Bool
+  max_commands : Int
+  max_output_bytes : Int
+  external_runner : (String, Array[String], Bytes, Int) -> (Int, Bytes, Bytes)
+} derive(Debug)
+
+pub(all) struct BudgetSnapshot {
+  commands_run : Int
+  max_commands : Int
+  output_bytes : Int
+  max_output_bytes : Int
+  function_depth : Int
+  max_function_depth : Int
+  parse_depth : Int
+  max_parse_depth : Int
+} derive(Eq, Debug)
+
+pub(all) struct TraceEvent {
+  kind : String
+  detail : String
+  status : Int
+  sequence : Int
+  command : Int
+  stage : String
+  node_id : String
+  stdout_delta : String
+  stderr_delta : String
+  vfs_changes : Array[@vfs.FsChange]
+  fs_revision : Int
+  budgets : BudgetSnapshot
+  termination_reason : String
+} derive(Eq, Debug)
+
+pub(all) struct ExecResult {
+  status : Int
+  stdout : Bytes
+  stderr : Bytes
+  trace : Array[TraceEvent]
+  elapsed_us : Double
+  commands_run : Int
+  output_bytes : Int
+  budgets : BudgetSnapshot
+  termination_reason : String
+} derive(Eq, Debug)
+
+pub(all) struct CmdResult {
+  status : Int
+  stdout : Bytes
+  stderr : Bytes
+} derive(Eq, Debug)
+
+pub type CommandList = Array[@parser.Command]
+
+pub(all) struct Shell {
+  config : ShellConfig
+  mut vars : @hashmap.HashMap[String, String]
+  mut funcs : @hashmap.HashMap[String, CommandList]
+  mut func_paths : @hashmap.HashMap[String, String]
+  mut aliases : @hashmap.HashMap[String, String]
+  mut readonly_vars : @hashmap.HashMap[String, Bool]
+  mut last_status : Int
+  mut commands_run : Int
+  mut output_bytes : Int
+  mut output_exceeded : Bool
+  mut trace : Array[TraceEvent]
+  mut fs : @vfs.MemoryFS
+  mut cwd : String
+  mut positional : Array[String]
+  mut loop_depth : Int
+  mut break_requested : Bool
+  mut continue_requested : Bool
+  mut exit_requested : Bool
+  mut return_requested : Bool
+  mut umask : String
+  mut input_data : Bytes
+  mut input_pos : Int
+  mut function_depth : Int
+  mut parse_depth : Int
+  mut termination_reason : String
+  mut trace_stage : String
+  mut trace_stdout_visible : Bool
+  mut trace_stderr_visible : Bool
+  mut base_fs_revision : Int
+} derive(Debug)
+
+pub fn no_external(_name : String, _args : Array[String], _stdin : Bytes, _max_bytes : Int) -> (Int, Bytes, Bytes) {
+  (127, Bytes::from_array([]), @utf8.encode("external commands are disabled"))
+}
+
+pub fn Shell::new(config : ShellConfig) -> Shell {
+  let vars : @hashmap.HashMap[String, String] = @hashmap.HashMap([])
+  vars.set("PATH", "/usr/bin:/bin")
+  vars.set("HOME", "/")
+  vars.set("IFS", " \t\n")
+  let fs = @vfs.MemoryFS::new()
+  let _ = fs.mkdir("/tmp") catch { _ => () }
+  {
+    config,
+    vars,
+    funcs: @hashmap.HashMap([]),
+    func_paths: @hashmap.HashMap([]),
+    aliases: @hashmap.HashMap([]),
+    readonly_vars: @hashmap.HashMap([]),
+    last_status: 0,
+    commands_run: 0,
+    output_bytes: 0,
+    output_exceeded: false,
+    trace: [],
+    fs,
+    cwd: "/",
+    positional: [],
+    loop_depth: 0,
+    break_requested: false,
+    continue_requested: false,
+    exit_requested: false,
+    return_requested: false,
+    umask: "022",
+    input_data: Bytes::from_array([]),
+    input_pos: 0,
+    function_depth: 0,
+    parse_depth: 0,
+    termination_reason: "",
+    trace_stage: "main",
+    trace_stdout_visible: true,
+    trace_stderr_visible: true,
+    base_fs_revision: fs.revision(),
+  }
+}
+
+pub fn Shell::default() -> Shell {
+  Shell::new({ virtual_fs: true, allow_external: false, max_commands: 10_000, max_output_bytes: 1_048_576, external_runner: no_external })
+}
+
+fn Shell::fork(self : Shell) -> Shell {
+  let child = Shell::new(self.config)
+  child.vars = self.vars.copy()
+  child.funcs = self.funcs.copy()
+  child.func_paths = self.func_paths.copy()
+  child.aliases = self.aliases.copy()
+  child.readonly_vars = self.readonly_vars.copy()
+  child.fs = self.fs
+  child.cwd = self.cwd
+  child.positional = self.positional
+  child.last_status = self.last_status
+  child.commands_run = self.commands_run
+  child.output_bytes = self.output_bytes
+  child.output_exceeded = self.output_exceeded
+  child.trace = self.trace
+  child.umask = self.umask
+  child.function_depth = self.function_depth
+  child.parse_depth = self.parse_depth
+  child.termination_reason = self.termination_reason
+  child.trace_stage = self.trace_stage
+  child.trace_stdout_visible = self.trace_stdout_visible
+  child.trace_stderr_visible = self.trace_stderr_visible
+  child.base_fs_revision = self.base_fs_revision
+  child
+}
+
+fn Shell::absorb(self : Shell, child : Shell) -> Unit {
+  self.commands_run = child.commands_run
+  self.output_bytes = child.output_bytes
+  self.last_status = child.last_status
+  if child.output_exceeded { self.output_exceeded = true }
+  if child.termination_reason != "" { self.termination_reason = child.termination_reason }
+}
+
+fn bytes_concat(parts : Array[Bytes]) -> Bytes {
+  let out = @buffer.Buffer::Buffer()
+  for part in parts { out.write_bytes(part) }
+  out.to_bytes()
+}
+
+fn bytes_text(data : Bytes) -> String {
+  @utf8.decode_lossy(data)
+}
+
+fn merge_results(previous : CmdResult, next : CmdResult) -> CmdResult {
+  CmdResult::{
+    status: next.status,
+    stdout: bytes_concat([previous.stdout, next.stdout]),
+    stderr: bytes_concat([previous.stderr, next.stderr]),
+  }
+}
+
+fn Shell::set_input(self : Shell, data : Bytes) -> Unit {
+  self.input_data = data
+  self.input_pos = 0
+}
+
+fn Shell::read_input_line(self : Shell) -> String? {
+  if self.input_pos >= self.input_data.length() { return None }
+  let start = self.input_pos
+  while self.input_pos < self.input_data.length() {
+    let byte = self.input_data[self.input_pos]
+    self.input_pos += 1
+    if byte.to_int() == 10 { return Some(@utf8.decode_lossy(self.input_data.get_view(start=start, end=self.input_pos - 1).unwrap())) }
+  }
+  Some(@utf8.decode_lossy(self.input_data.get_view(start=start, end=self.input_pos).unwrap()))
+}
+
+fn Shell::read_input_all(self : Shell) -> Bytes {
+  let data = self.input_data.get_view(start=self.input_pos, end=self.input_data.length()).unwrap().to_owned()
+  self.input_pos = self.input_data.length()
+  data
+}
+
+fn trim_trailing_newlines(text : String) -> String {
+  let chars = text.to_array()
+  let mut end = chars.length()
+  while end > 0 && chars[end - 1] == '\n' { end -= 1 }
+  chars_to_string(chars[0:end])
+}
+
+fn chars_to_string(chars : ArrayView[Char]) -> String {
+  let out = StringBuilder::StringBuilder()
+  out.write_iter(chars.iter())
+  out.to_string()
+}
+
+fn Shell::positional_var(self : Shell, name : String) -> String? {
+  let chars = name.to_array()
+  if chars.length() == 0 { return None }
+  for c in chars { if c < '0' || c > '9' { return None } }
+  let index = @string.parse_int(name) catch { _ => 0 }
+  if index >= 1 && index <= self.positional.length() { Some(self.positional[index - 1]) } else { None }
+}
+
+fn Shell::get_var(self : Shell, name : String) -> String {
+  match name {
+    "?" => self.last_status.to_string()
+    "#" => self.positional.length().to_string()
+    "0" => "moonshell"
+    "$" => "1"
+    "@" | "*" => self.positional.join(" ")
+    _ => match self.positional_var(name) {
+      Some(value) => value
+      None => match self.vars.get(name) { Some(value) => value; None => "" }
+    }
+  }
+}
+
+fn Shell::set_var(self : Shell, name : String, value : String) -> Unit {
+  if self.readonly_vars.contains(name) { return }
+  self.vars.set(name, value)
+}
+
+fn split_parameter_operator(expression : String) -> (String, String, String)? {
+  let chars = expression.to_array()
+  let mut index = 0
+  while index < chars.length() {
+    let current = chars[index]
+    if current == ':' && index + 1 < chars.length() {
+      let operator = chars[index + 1]
+      if operator == '-' || operator == '+' || operator == '=' {
+        return Some((
+          chars_to_string(chars[0:index]),
+          ":" + operator.to_string(),
+          chars_to_string(chars[index + 2:]),
+        ))
+      }
+    }
+    if current == '-' || current == '+' {
+      return Some((
+        chars_to_string(chars[0:index]),
+        current.to_string(),
+        chars_to_string(chars[index + 1:]),
+      ))
+    }
+    index += 1
+  }
+  None
+}
+
+fn Shell::parameter(self : Shell, expression : String) -> String {
+  if expression == "#" { return self.get_var("#") }
+  if expression.has_prefix("#") {
+    return self.get_var(expression[1:].to_owned()).length().to_string()
+  }
+  match split_parameter_operator(expression) {
+    Some((name, operator, word)) => match operator {
+      ":-" | "-" => {
+        let value = self.get_var(name)
+        if value == "" { self.expand_parameter_text(word) } else { value }
+      }
+      ":+" | "+" => {
+        let value = self.get_var(name)
+        if value == "" { "" } else { self.expand_parameter_text(word) }
+      }
+      ":=" => {
+        let mut value = self.get_var(name)
+        if value == "" { value = self.expand_parameter_text(word); self.set_var(name, value) }
+        value
+      }
+      _ => self.get_var(expression)
+    }
+    None => self.get_var(expression)
+  }
+}
+
+fn Shell::expand_parameter_text(self : Shell, text : String) -> String {
+  let chars = text.to_array()
+  let out = StringBuilder::StringBuilder()
+  let mut pos = 0
+  while pos < chars.length() {
+    if chars[pos].to_int() == 92 && pos + 1 < chars.length() {
+      out.write_char(chars[pos + 1])
+      pos += 2
+      continue
+    }
+    if chars[pos] != '$' || pos + 1 >= chars.length() {
+      out.write_char(chars[pos])
+      pos += 1
+      continue
+    }
+    if chars[pos + 1] == '{' {
+      let start = pos + 2
+      let mut end = start
+      while end < chars.length() && chars[end] != '}' { end += 1 }
+      if end >= chars.length() { out.write_char('$'); pos += 1; continue }
+      out.write_string(self.parameter(chars_to_string(chars[start:end])))
+      pos = end + 1
+    } else {
+      let start = pos + 1
+      let mut end = start
+      while end < chars.length() {
+        let value = chars[end].to_int()
+        if (value >= 48 && value <= 57) || (value >= 65 && value <= 90) || (value >= 97 && value <= 122) || chars[end] == '_' || chars[end] == '?' || chars[end] == '#' || chars[end] == '@' || chars[end] == '*' { end += 1 } else { break }
+      }
+      if end == start { out.write_char('$'); pos += 1 } else { out.write_string(self.get_var(chars_to_string(chars[start:end]))); pos = end }
+    }
+  }
+  out.to_string()
+}
+
+fn Shell::command_substitution(self : Shell, script : String) -> String {
+  let commands = @parser.parse_program(script) catch { _ => return "" }
+  let child = self.fork()
+  child.set_input(Bytes::from_array([]))
+  child.trace_stage = self.trace_stage + "/substitution"
+  child.trace_stdout_visible = false
+  child.trace_stderr_visible = false
+  let result = child.exec_list(commands, Bytes::from_array([]), "substitution")
+  self.absorb(child)
+  trim_trailing_newlines(bytes_text(result.stdout))
+}
+
+priv struct ArithmeticParser {
+  chars : Array[Char]
+  mut pos : Int
+}
+
+fn ArithmeticParser::expression(self : ArithmeticParser) -> Int {
+  let mut value = self.term()
+  while self.pos < self.chars.length() {
+    let c = self.chars[self.pos]
+    if c == '+' { self.pos += 1; value += self.term() }
+    else if c == '-' { self.pos += 1; value -= self.term() }
+    else { break }
+  }
+  value
+}
+
+fn ArithmeticParser::term(self : ArithmeticParser) -> Int {
+  let mut value = self.factor()
+  while self.pos < self.chars.length() {
+    let c = self.chars[self.pos]
+    if c == '*' { self.pos += 1; value *= self.factor() }
+    else if c == '/' {
+      self.pos += 1
+      let divisor = self.factor()
+      if divisor != 0 { value = value / divisor }
+    } else if c == '%' {
+      self.pos += 1
+      let divisor = self.factor()
+      if divisor != 0 { value = value % divisor }
+    } else { break }
+  }
+  value
+}
+
+fn ArithmeticParser::factor(self : ArithmeticParser) -> Int {
+  if self.pos < self.chars.length() && self.chars[self.pos] == '(' {
+    self.pos += 1
+    let value = self.expression()
+    if self.pos < self.chars.length() && self.chars[self.pos] == ')' { self.pos += 1 }
+    value
+  } else {
+    let mut negate = false
+    while self.pos < self.chars.length() && self.chars[self.pos] == '-' {
+      negate = !negate
+      self.pos += 1
+    }
+    let start = self.pos
+    while self.pos < self.chars.length() && self.chars[self.pos] >= '0' && self.chars[self.pos] <= '9' { self.pos += 1 }
+    let value = if start == self.pos { 0 } else { @string.parse_int(chars_to_string(self.chars[start:self.pos])) catch { _ => 0 } }
+    if negate { -value } else { value }
+  }
+}
+
+fn arithmetic(text : String) -> Int {
+  let parser = ArithmeticParser::{ chars: text.replace_all(old=" ", new="").to_array(), pos: 0 }
+  parser.expression()
+}
+
+fn Shell::arithmetic(self : Shell, text : String) -> Int {
+  let chars = text.to_array()
+  let out = StringBuilder::StringBuilder()
+  let mut pos = 0
+  while pos < chars.length() {
+    let c = chars[pos]
+    let value = c.to_int()
+    if (value >= 65 && value <= 90) || (value >= 97 && value <= 122) || c == '_' {
+      let start = pos
+      pos += 1
+      while pos < chars.length() {
+        let next = chars[pos].to_int()
+        if (next >= 48 && next <= 57) || (next >= 65 && next <= 90) || (next >= 97 && next <= 122) || chars[pos] == '_' { pos += 1 } else { break }
+      }
+      let raw = self.get_var(chars_to_string(chars[start:pos]))
+      out.write_string((@string.parse_int(raw) catch { _ => 0 }).to_string())
+    } else {
+      if c != '$' { out.write_char(c) }
+      pos += 1
+    }
+  }
+  arithmetic(out.to_string())
+}
+
+fn Shell::expand_part(self : Shell, part : @parser.WordPart, _quoted : Bool) -> String {
+  match part {
+    @parser.WordPart::Literal(value) | @parser.WordPart::SingleQuoted(value) => value
+    @parser.WordPart::DoubleQuoted(parts) => {
+      let out = StringBuilder::StringBuilder()
+      for inner in parts {
+        out.write_string(self.expand_part(inner, true))
+        if self.output_exceeded { return "" }
+      }
+      out.to_string()
+    }
+    @parser.WordPart::Variable(name) => self.parameter(name)
+    @parser.WordPart::CommandSubstitution(script) => self.command_substitution(script)
+    @parser.WordPart::Arithmetic(body) => self.arithmetic(body).to_string()
+  }
+}
+
+priv struct ExpandedField {
+  text : String
+  pattern : String
+  glob_active : Bool
+}
+
+fn is_ifs(c : Char) -> Bool {
+  c.to_int() == 32 || c.to_int() == 9 || c.to_int() == 10
+}
+
+fn append_segment(text_out : StringBuilder, pattern_out : StringBuilder, text : String, quoted : Bool) -> Bool {
+  let mut glob_active = false
+  for c in text.to_array() {
+    text_out.write_char(c)
+    if c.to_int() == 92 || (quoted && (c == '*' || c == '?')) { pattern_out.write_char((92 : Int).to_char().unwrap()) }
+    pattern_out.write_char(c)
+    if !quoted && (c == '*' || c == '?') { glob_active = true }
+  }
+  glob_active
+}
+
+fn Shell::expand_concat(self : Shell, word : @parser.Word) -> String {
+  let out = StringBuilder::StringBuilder()
+  for part in word.parts {
+    let quoted = match part {
+      @parser.WordPart::DoubleQuoted(_) | @parser.WordPart::SingleQuoted(_) => true
+      _ => false
+    }
+    out.write_string(self.expand_part(part, quoted))
+    if self.output_exceeded { return "" }
+  }
+  out.to_string()
+}
+
+fn Shell::expand_word(self : Shell, word : @parser.Word) -> Array[String] {
+  let fields : Array[ExpandedField] = []
+  let text_out = StringBuilder::StringBuilder()
+  let pattern_out = StringBuilder::StringBuilder()
+  let mut glob_active = false
+  let mut started = false
+  for part in word.parts {
+    let quoted = match part {
+      @parser.WordPart::DoubleQuoted(_) | @parser.WordPart::SingleQuoted(_) => true
+      _ => false
+    }
+    let value = self.expand_part(part, quoted)
+    if self.output_exceeded { return [] }
+    if quoted {
+      started = true
+      glob_active = append_segment(text_out, pattern_out, value, true) || glob_active
+    } else {
+      let chars = value.to_array()
+      let mut start = 0
+      let mut index = 0
+      while index <= chars.length() {
+        if index == chars.length() || is_ifs(chars[index]) {
+          let piece = chars_to_string(chars[start:index])
+          if piece != "" {
+            started = true
+            glob_active = append_segment(text_out, pattern_out, piece, false) || glob_active
+          }
+          if index < chars.length() && started {
+            fields.push(ExpandedField::{ text: text_out.to_string(), pattern: pattern_out.to_string(), glob_active })
+            text_out.reset()
+            pattern_out.reset()
+            glob_active = false
+            started = false
+          }
+          start = index + 1
+        }
+        index += 1
+      }
+    }
+  }
+  if started { fields.push(ExpandedField::{ text: text_out.to_string(), pattern: pattern_out.to_string(), glob_active }) }
+  let result : Array[String] = []
+  for field in fields {
+    if field.glob_active {
+      for matched in self.glob_pattern(field.pattern, field.text) { result.push(matched) }
+    } else {
+      result.push(field.text)
+    }
+  }
+  result
+}
+
+fn wildcard_match(pattern : String, text : String) -> Bool {
+  let p = pattern.to_array()
+  let t = text.to_array()
+  let mut pi = 0
+  let mut ti = 0
+  let mut star = -1
+  let mut retry = 0
+  while ti < t.length() {
+    if pi < p.length() && p[pi].to_int() == 92 && pi + 1 < p.length() {
+      if p[pi + 1] == t[ti] { pi += 2; ti += 1 } else if star >= 0 { pi = star + 1; retry += 1; ti = retry } else { return false }
+    } else if pi < p.length() && (p[pi] == '?' || p[pi] == t[ti]) {
+      pi += 1
+      ti += 1
+    } else if pi < p.length() && p[pi] == '*' {
+      star = pi
+      retry = ti
+      pi += 1
+    } else if star >= 0 {
+      pi = star + 1
+      retry += 1
+      ti = retry
+    } else {
+      return false
+    }
+  }
+  while pi < p.length() {
+    if p[pi] == '*' { pi += 1 }
+    else if p[pi].to_int() == 92 && pi + 1 < p.length() { pi += 2 }
+    else { return false }
+  }
+  true
+}
+
+fn Shell::glob_pattern(self : Shell, pattern : String, fallback : String) -> Array[String] {
+  let directory = if pattern.contains("/") { parent_path(pattern) } else { self.cwd }
+  let basename = if pattern.contains("/") { base_name(pattern) } else { pattern }
+  let names = self.fs.list(directory) catch { _ => return [fallback] }
+  let matches = names.filter(fn(name) { wildcard_match(basename, name) }).map(fn(name) {
+    if directory == "/" { "/" + name } else { directory + "/" + name }
+  })
+  if matches.length() == 0 { [fallback] } else { matches }
+}
+
+fn parent_path(path : String) -> String {
+  let chars = path.to_array()
+  let mut index = 0
+  for i in 0..<chars.length() { if chars[i] == '/' { index = i } }
+  if index > 0 { path[0:index].to_owned() } else { "/" }
+}
+
+fn base_name(path : String) -> String {
+  let chars = path.to_array()
+  let mut index = 0
+  for i in 0..<chars.length() { if chars[i] == '/' { index = i } }
+  path[index + 1:].to_owned()
+}
+
+fn Shell::resolve_path(self : Shell, path : String) -> String {
+  if path.has_prefix("/") { path }
+  else if self.cwd == "/" { "/" + path }
+  else { self.cwd + "/" + path }
+}
+
+pub fn Shell::budget_snapshot(self : Shell) -> BudgetSnapshot {
+  {
+    commands_run: self.commands_run,
+    max_commands: self.config.max_commands,
+    output_bytes: self.output_bytes,
+    max_output_bytes: self.config.max_output_bytes,
+    function_depth: self.function_depth,
+    max_function_depth: 128,
+    parse_depth: self.parse_depth,
+    max_parse_depth: 256,
+  }
+}
+
+pub fn Shell::set_parse_depth(self : Shell, depth : Int) -> Unit {
+  self.parse_depth = depth
+}
+
+fn Shell::trace(self : Shell, kind : String, detail : String, status : Int, node_path : String, stdout_delta : String, stderr_delta : String) -> Unit {
+  let previous_revision = if self.trace.length() > 0 { self.trace[self.trace.length() - 1].fs_revision } else { self.base_fs_revision }
+  let fs_revision = self.fs.revision()
+  self.trace.push(TraceEvent::{
+    kind,
+    detail,
+    status,
+    sequence: self.trace.length() + 1,
+    command: self.commands_run,
+    stage: self.trace_stage,
+    node_id: "node:" + node_path,
+    stdout_delta,
+    stderr_delta,
+    vfs_changes: self.fs.changes_since(previous_revision),
+    fs_revision,
+    budgets: self.budget_snapshot(),
+    termination_reason: self.termination_reason,
+  })
+}
+
+fn Shell::budget(self : Shell) -> Bool {
+  self.commands_run += 1
+  self.commands_run <= self.config.max_commands
+}
+
+fn Shell::output_halted_result(_self : Shell) -> CmdResult {
+  CmdResult::{ status: 125, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+}
+
+fn Shell::limit_output(self : Shell, result : CmdResult) -> CmdResult {
+  let total = result.stdout.length() + result.stderr.length()
+  if self.output_bytes + total <= self.config.max_output_bytes {
+    self.output_bytes += total
+    result
+  } else {
+    let remaining = (self.config.max_output_bytes - self.output_bytes).max(0)
+    let stdout = result.stdout.get_view(start=0, end=remaining.min(result.stdout.length())).unwrap().to_owned()
+    self.output_bytes = self.config.max_output_bytes
+    self.output_exceeded = true
+    self.termination_reason = "output"
+    CmdResult::{ status: 125, stdout, stderr: @utf8.encode("output budget exceeded\n") }
+  }
+}
+
+fn line(text : String) -> String {
+  text + (10 : Int).to_char().unwrap().to_string()
+}
+
+fn Shell::exec_simple(self : Shell, command : @parser.SimpleCommand, stdin : Bytes, node_path : String) -> CmdResult {
+  if self.output_exceeded { return self.output_halted_result() }
+  if !self.budget() {
+    self.termination_reason = "command"
+    let stderr_delta = if self.trace_stderr_visible { "command budget exceeded\n" } else { "" }
+    self.trace("budget", "command budget exceeded", 126, node_path, "", stderr_delta)
+    return CmdResult::{ status: 126, stdout: Bytes::from_array([]), stderr: @utf8.encode("command budget exceeded\n") }
+  }
+  for assignment in command.assignments {
+    let value = self.expand_concat(assignment.value)
+    if self.output_exceeded { return self.output_halted_result() }
+    self.set_var(assignment.name, value)
+  }
+  let words : Array[String] = []
+  for word in command.words {
+    let expanded = self.expand_word(word)
+    if self.output_exceeded { return self.output_halted_result() }
+    for value in expanded { words.push(value) }
+  }
+  let redirection_targets : Array[String] = []
+  for redirection in command.redirections {
+    let target = self.expand_concat(redirection.target)
+    if self.output_exceeded { return self.output_halted_result() }
+    redirection_targets.push(target)
+  }
+  if self.output_exceeded { return self.output_halted_result() }
+  let mut input = stdin
+  let mut output_path : String? = None
+  let mut append = false
+  let mut error_path : String? = None
+  let mut error_append = false
+  for redirection_index in 0..<command.redirections.length() {
+    let redirection = command.redirections[redirection_index]
+    let target = redirection_targets[redirection_index]
+    match redirection.op {
+      @parser.RedirOp::In => {
+        let read_result = try { (self.fs.read(self.resolve_path(target)), true) } catch { _ => (Bytes::from_array([]), false) }
+        input = read_result.0
+        if !read_result.1 {
+          let message = line("cannot read " + target)
+          let stderr_delta = if self.trace_stderr_visible { message } else { "" }
+          self.trace("redirect", "< " + target, 1, node_path, "", stderr_delta)
+          return CmdResult::{ status: 1, stdout: Bytes::from_array([]), stderr: @utf8.encode(message) }
+        }
+        self.set_input(input)
+        self.trace("redirect", "< " + target, 0, node_path, "", "")
+      }
+      @parser.RedirOp::Out => { output_path = Some(self.resolve_path(target)); append = false }
+      @parser.RedirOp::Append => {
+        if redirection.fd == 2 { error_path = Some(self.resolve_path(target)); error_append = true }
+        else { output_path = Some(self.resolve_path(target)); append = true }
+      }
+      @parser.RedirOp::ErrOut => { error_path = Some(self.resolve_path(target)); error_append = false }
+      @parser.RedirOp::HereDoc | @parser.RedirOp::HereDocStrip => {
+        input = @utf8.encode(self.expand_parameter_text(target))
+        self.set_input(input)
+        self.trace("redirect", "<<" + (if redirection.op == @parser.RedirOp::HereDocStrip { "-" } else { "" }), 0, node_path, "", "")
+      }
+    }
+  }
+  let result = if words.length() == 0 {
+    CmdResult::{ status: 0, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+  } else {
+    self.execute_words(words, input, node_path)
+  }
+  let mut final_result = result
+  match output_path {
+    Some(path) => {
+      let write_status = try { self.fs.write(path, result.stdout, append); 0 } catch { _ => 1 }
+      self.trace("redirect", (if append { ">>" } else { ">" }) + " " + path, write_status, node_path, "", "")
+      if write_status == 0 {
+        final_result = CmdResult::{ status: result.status, stdout: Bytes::from_array([]), stderr: result.stderr }
+      } else {
+        final_result = CmdResult::{ status: 1, stdout: Bytes::from_array([]), stderr: bytes_concat([result.stderr, @utf8.encode(line("cannot write " + path))]) }
+      }
+    }
+    None => ()
+  }
+  match error_path {
+    Some(path) => {
+      let write_status = try { self.fs.write(path, result.stderr, error_append); 0 } catch { _ => 1 }
+      self.trace("redirect", (if error_append { "2>>" } else { "2>" }) + " " + path, write_status, node_path, "", "")
+      if write_status == 0 {
+        final_result = CmdResult::{ status: final_result.status, stdout: final_result.stdout, stderr: Bytes::from_array([]) }
+      } else {
+        final_result = CmdResult::{ status: 1, stdout: final_result.stdout, stderr: bytes_concat([final_result.stderr, @utf8.encode(line("cannot write " + path))]) }
+      }
+    }
+    None => ()
+  }
+  let limited = self.limit_output(final_result)
+  let stdout_delta = if self.trace_stdout_visible { bytes_text(limited.stdout) } else { "" }
+  let stderr_delta = if self.trace_stderr_visible { bytes_text(limited.stderr) } else { "" }
+  self.trace("command", words.join(" "), limited.status, node_path, stdout_delta, stderr_delta)
+  limited
+}
+
+fn Shell::execute_words(self : Shell, words : Array[String], stdin : Bytes, node_path : String) -> CmdResult {
+  let name = words[0]
+  let args = words[1:].to_owned()
+  if self.funcs.contains(name) {
+    if self.function_depth >= 128 {
+      self.termination_reason = "recursion"
+      return CmdResult::{ status: 126, stdout: Bytes::from_array([]), stderr: @utf8.encode("function nesting budget exceeded\n") }
+    }
+    self.function_depth += 1
+    let saved = self.positional
+    self.positional = args
+    let body = self.funcs.get(name).unwrap_or([])
+    let body_path = self.func_paths.get(name).unwrap_or(node_path + ".body")
+    let saved_stage = self.trace_stage
+    self.trace_stage = saved_stage + "/function:" + name
+    let result = self.exec_list(body, stdin, body_path)
+    self.trace_stage = saved_stage
+    self.positional = saved
+    self.function_depth -= 1
+    self.return_requested = false
+    result
+  } else {
+    match run_builtin(self, name, args, stdin) {
+      Some(result) => result
+      None => {
+        if self.config.allow_external {
+          let remaining = (self.config.max_output_bytes - self.output_bytes).max(0)
+          let (status, stdout, stderr) = (self.config.external_runner)(name, args, stdin, remaining)
+          CmdResult::{ status, stdout, stderr }
+        } else {
+          CmdResult::{ status: 127, stdout: Bytes::from_array([]), stderr: @utf8.encode(name + ": command not found\n") }
+        }
+      }
+    }
+  }
+}
+
+fn Shell::exec_pipeline(self : Shell, commands : Array[@parser.Command], stdin : Bytes, node_path : String) -> CmdResult {
+  let mut current = stdin
+  let stderr : Array[Bytes] = []
+  let mut status = 0
+  let mut stage = 1
+  for command in commands {
+    if self.output_exceeded { status = 125; break }
+    let child = self.fork()
+    child.set_input(current)
+    child.trace_stage = self.trace_stage + "/pipeline:" + stage.to_string() + "/" + commands.length().to_string()
+    child.trace_stdout_visible = self.trace_stdout_visible && stage == commands.length()
+    child.trace_stderr_visible = self.trace_stderr_visible
+    let before = child.trace.length()
+    let child_path = node_path + "." + (stage - 1).to_string()
+    let result = child.exec_command(command, current, child_path)
+    self.absorb(child)
+    let detail = if child.trace.length() > before { child.trace[child.trace.length() - 1].detail } else { "stage" }
+    self.trace("pipeline", "stage " + stage.to_string() + "/" + commands.length().to_string() + ": " + detail, result.status, node_path, "", "")
+    current = result.stdout
+    stderr.push(result.stderr)
+    status = result.status
+    if self.output_exceeded { status = 125; break }
+    stage += 1
+  }
+  CmdResult::{ status, stdout: current, stderr: bytes_concat(stderr) }
+}
+
+fn Shell::exec_list(self : Shell, commands : Array[@parser.Command], stdin : Bytes, node_path : String) -> CmdResult {
+  let mut status = 0
+  let stdout_parts : Array[Bytes] = []
+  let stderr_parts : Array[Bytes] = []
+  for i in 0..<commands.length() {
+    if self.output_exceeded { status = 125; break }
+    let child_path = if node_path == "" { i.to_string() } else { node_path + "." + i.to_string() }
+    let result = self.exec_command(commands[i], stdin, child_path)
+    status = result.status
+    stdout_parts.push(result.stdout)
+    stderr_parts.push(result.stderr)
+    self.last_status = status
+    if self.output_exceeded { status = 125; self.last_status = 125; break }
+    if self.exit_requested || self.return_requested { break }
+  }
+  CmdResult::{ status, stdout: bytes_concat(stdout_parts), stderr: bytes_concat(stderr_parts) }
+}
+
+fn Shell::exec_command(self : Shell, command : @parser.Command, stdin : Bytes, node_path : String) -> CmdResult {
+  if self.output_exceeded { return self.output_halted_result() }
+  match command {
+    @parser.Command::Simple(simple) => self.exec_simple(simple, stdin, node_path)
+    @parser.Command::Pipeline(commands) => self.exec_pipeline(commands, stdin, node_path)
+    @parser.Command::AndOr(items) => {
+      let mut result = CmdResult::{ status: 0, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+      let mut first = true
+      for i in 0..<items.length() {
+        let item = items[i]
+        if !first && item.0 && result.status != 0 { continue }
+        if !first && !item.0 && result.status == 0 { continue }
+        result = merge_results(result, self.exec_command(item.1, stdin, node_path + "." + i.to_string() + ".0"))
+        first = false
+        if self.output_exceeded {
+          result = CmdResult::{ status: 125, stdout: result.stdout, stderr: result.stderr }
+          break
+        }
+        if self.exit_requested { break }
+      }
+      result
+    }
+    @parser.Command::Background(inner) => {
+      let child = self.fork()
+      child.set_input(stdin)
+      child.trace_stage = self.trace_stage + "/background"
+      let result = child.exec_command(inner, stdin, node_path + ".0")
+      self.absorb(child)
+      result
+    }
+    @parser.Command::Not(inner) => {
+      let result = self.exec_command(inner, stdin, node_path + ".0")
+      if self.output_exceeded {
+        CmdResult::{ status: 125, stdout: result.stdout, stderr: result.stderr }
+      } else {
+        CmdResult::{ status: if result.status == 0 { 1 } else { 0 }, stdout: result.stdout, stderr: result.stderr }
+      }
+    }
+    @parser.Command::Group(commands) => self.exec_list(commands, stdin, node_path)
+    @parser.Command::Subshell(commands) => {
+      let child = self.fork()
+      child.set_input(stdin)
+      child.trace_stage = self.trace_stage + "/subshell"
+      let result = child.exec_list(commands, stdin, node_path)
+      self.absorb(child)
+      result
+    }
+    @parser.Command::If(clause) => {
+      let condition = self.exec_list(clause.condition, stdin, node_path + ".0")
+      if self.output_exceeded {
+        condition
+      } else if condition.status == 0 {
+        merge_results(condition, self.exec_list(clause.then_body, stdin, node_path + ".1"))
+      } else {
+        merge_results(condition, self.exec_list(clause.else_body, stdin, node_path + ".2"))
+      }
+    }
+    @parser.Command::For(clause) => {
+      let words = if clause.words.length() > 0 { clause.words.map(fn(word) { self.expand_word(word) }).flatten() } else { self.positional }
+      let mut result = CmdResult::{ status: 0, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+      self.loop_depth += 1
+      for word in words {
+        self.set_var(clause.variable, word)
+        result = merge_results(result, self.exec_list(clause.body, stdin, node_path))
+        if self.output_exceeded { result = CmdResult::{ status: 125, stdout: result.stdout, stderr: result.stderr }; break }
+        if self.break_requested { self.break_requested = false; break }
+        if self.continue_requested { self.continue_requested = false; continue }
+        if self.exit_requested { break }
+      }
+      self.loop_depth -= 1
+      result
+    }
+    @parser.Command::While(clause) => {
+      let mut result = CmdResult::{ status: 0, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+      let mut final_status = 0
+      self.loop_depth += 1
+      while true {
+        let condition = self.exec_list(clause.condition, stdin, node_path + ".0")
+        result = merge_results(result, condition)
+        if self.output_exceeded { final_status = 125; break }
+        if condition.status != 0 {
+          if self.commands_run > self.config.max_commands { final_status = condition.status }
+          break
+        }
+        let body = self.exec_list(clause.body, stdin, node_path + ".1")
+        final_status = body.status
+        result = merge_results(result, body)
+        if self.output_exceeded { final_status = 125; break }
+        if self.break_requested { self.break_requested = false; break }
+        if self.continue_requested { self.continue_requested = false; continue }
+        if self.exit_requested { break }
+        if self.commands_run > self.config.max_commands { final_status = 126; break }
+      }
+      self.loop_depth -= 1
+      CmdResult::{ status: final_status, stdout: result.stdout, stderr: result.stderr }
+    }
+    @parser.Command::Case(clause) => {
+      let values = self.expand_word(clause.word)
+      let value = if values.length() > 0 { values[0] } else { "" }
+      let mut result = CmdResult::{ status: 0, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+      let mut matched = false
+      for i in 0..<clause.cases.length() {
+        let case = clause.cases[i]
+        if case.0.any(fn(pattern) { wildcard_match(pattern, value) }) {
+          result = self.exec_list(case.1, stdin, node_path + "." + i.to_string())
+          matched = true
+          break
+        }
+      }
+      if !matched && clause.default.length() > 0 {
+        result = self.exec_list(clause.default, stdin, node_path + "." + clause.cases.length().to_string())
+      }
+      result
+    }
+    @parser.Command::Function(name, body) => {
+      self.funcs.set(name, body)
+      self.func_paths.set(name, node_path)
+      CmdResult::{ status: 0, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+    }
+  }
+}
+
+pub fn Shell::run(self : Shell, commands : Array[@parser.Command]) -> ExecResult {
+  self.set_input(Bytes::from_array([]))
+  self.base_fs_revision = self.fs.revision()
+  self.termination_reason = ""
+  self.output_exceeded = false
+  let started = @bench.monotonic_clock_start()
+  let result = self.exec_list(commands, Bytes::from_array([]), "")
+  let elapsed = @bench.monotonic_clock_end(started)
+  ExecResult::{
+    status: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+    trace: self.trace,
+    elapsed_us: elapsed,
+    commands_run: self.commands_run,
+    output_bytes: self.output_bytes,
+    budgets: self.budget_snapshot(),
+    termination_reason: self.termination_reason,
+  }
+}
+
+pub fn Shell::run_script(self : Shell, input : String) -> ExecResult {
+  let (commands, metrics) = try @parser.parse_program_with_metrics(input) catch { error =>
+    {
+    self.termination_reason = "parse"
+    return ExecResult::{ status: 2, stdout: Bytes::from_array([]), stderr: @utf8.encode(error.to_string()), trace: self.trace, elapsed_us: 0.0, commands_run: self.commands_run, output_bytes: self.output_bytes, budgets: self.budget_snapshot(), termination_reason: self.termination_reason }
+    }
+  }
+  self.set_parse_depth(metrics.max_depth)
+  self.run(commands)
+}
+
+pub fn Shell::set_stdin(self : Shell, data : Bytes) -> Unit {
+  self.set_input(data)
+}
+
+pub fn Shell::filesystem(self : Shell) -> @vfs.MemoryFS {
+  self.fs
+}
+
+pub fn Shell::set_fs(self : Shell, fs : @vfs.MemoryFS) -> Unit {
+  self.fs = fs
+  self.base_fs_revision = fs.revision()
+}
+
+pub extend ShellConfig with @debug.Debug::{to_repr}
+pub extend BudgetSnapshot with Eq::{equal, not_equal}
+pub extend BudgetSnapshot with @debug.Debug::{to_repr}
+pub extend TraceEvent with Eq::{equal, not_equal}
+pub extend TraceEvent with @debug.Debug::{to_repr}
+pub extend ExecResult with Eq::{equal, not_equal}
+pub extend ExecResult with @debug.Debug::{to_repr}
+pub extend CmdResult with Eq::{equal, not_equal}
+pub extend CmdResult with @debug.Debug::{to_repr}
+pub extend Shell with @debug.Debug::{to_repr}

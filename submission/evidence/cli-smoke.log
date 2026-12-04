@@ -1,0 +1,20 @@
+$ moonshell external pipeline
+HELLO
+$ moonshell trace
+{
+  "status": 1,
+  "stdout": "ok\n",
+  "stderr": "",
+  "trace": [
+    {
+      "kind": "command",
+      "detail": "echo ok",
+      "status": 0
+    },
+    {
+      "kind": "command",
+      "detail": "false",
+      "status": 1
+    }
+  ]
+}

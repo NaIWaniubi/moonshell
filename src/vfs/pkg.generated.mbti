@@ -1,0 +1,58 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "MoonBitNine/moonshell/src/vfs"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/hashmap",
+}
+
+// Values
+
+// Errors
+pub(all) suberror FsError {
+  NotFound
+  NotDirectory
+  IsDirectory
+  AlreadyExists
+  InvalidPath
+} derive(Eq, @debug.Debug)
+pub fn FsError::equal(Self, Self) -> Bool
+pub fn FsError::not_equal(Self, Self) -> Bool
+pub fn FsError::output(Self, &Logger) -> Unit
+pub fn FsError::to_repr(Self) -> @debug.Repr
+pub fn FsError::to_string(Self) -> String
+pub impl Show for FsError
+
+// Types and methods
+pub(all) struct FsChange {
+  path : String
+  op : String
+  before : String?
+  after : String?
+} derive(Eq, @debug.Debug)
+pub fn FsChange::equal(Self, Self) -> Bool
+pub fn FsChange::not_equal(Self, Self) -> Bool
+pub fn FsChange::to_repr(Self) -> @debug.Repr
+
+pub(all) struct MemoryFS {
+  mut files : @hashmap.HashMap[String, Bytes]
+  mut dirs : @hashmap.HashMap[String, Bool]
+  mut changes : Array[FsChange]
+} derive(@debug.Debug)
+pub fn MemoryFS::changes_since(Self, Int32) -> Array[FsChange]
+pub fn MemoryFS::exists(Self, String) -> Bool
+pub fn MemoryFS::from_json(String) -> Self raise FsError
+pub fn MemoryFS::is_dir(Self, String) -> Bool
+pub fn MemoryFS::list(Self, String) -> Array[String] raise FsError
+pub fn MemoryFS::mkdir(Self, String) -> Unit raise FsError
+pub fn MemoryFS::new() -> Self
+pub fn MemoryFS::read(Self, String) -> Bytes raise FsError
+pub fn MemoryFS::remove(Self, String) -> Unit raise FsError
+pub fn MemoryFS::revision(Self) -> Int32
+pub fn MemoryFS::to_json(Self) -> String
+pub fn MemoryFS::to_repr(Self) -> @debug.Repr
+pub fn MemoryFS::write(Self, String, Bytes, Bool) -> Unit raise FsError
+
+// Type aliases
+
+// Traits

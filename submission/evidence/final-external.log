@@ -1,0 +1,13 @@
+
+===== moonshell =====
+total=1000 passed=1000 failed=0 skipped_references=0
+total=1000 crashes=0 timeouts=0
+simple-1000: median=0.036247s commands/s=27588.6 bytes=0
+loop-1000: median=0.051015s commands/s=58805.9 bytes=0
+simple-5000: median=0.071220s commands/s=70204.8 bytes=0
+loop-5000: median=0.126474s commands/s=118601.4 bytes=0
+simple-20000: median=0.170221s commands/s=117494.1 bytes=0
+loop-20000: median=0.426532s commands/s=140669.5 bytes=0
+output-20000: median=0.374259s commands/s=53439.0 bytes=40000
+external budget smoke: status=125 stdout=1024 bytes
+moonshell wasm smoke: expansion, redirection, virtual fs, trace

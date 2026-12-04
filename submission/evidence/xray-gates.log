@@ -1,0 +1,8 @@
+$ check
+Finished. moon: no work to do
+$ test
+Total tests: 34, passed: 34, failed: 0.
+$ native
+Finished. moon: no work to do
+Artifacts:
+  MoonBitNine/moonshell/cmd/main  native  E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\release\build\cmd\main\main.exe

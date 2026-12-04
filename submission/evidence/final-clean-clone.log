@@ -1,0 +1,184 @@
+project=moonshell
+commit=849c1058662f84d1adedf7993f46319776469bb3
+date_utc=2026-11-30T00:07:22Z
+method=git clone --no-hardlinks; no _build or .mooncakes copied
+
+== update ==
+Registry index updated successfully
+Symbols updated successfully
+
+== check ==
+Using cached moonbitlang/x@0.5.6
+Finished. moon: ran 19 tasks, now up to date
+
+== test ==
+fs_native.c
+backtrace.c
+c_buffer.c
+dir.c
+env.c
+epoll.c
+event_bus.c
+fd_util.c
+fs.c
+io_unix.c
+io_windows.c
+iocp.c
+kqueue.c
+openssl.c
+process.c
+runtime.c
+schannel.c
+signal.c
+socket.c
+stdio.c
+sync_io.c
+thread_pool.c
+utf.c
+watch_inotify.c
+watch_kqueue.c
+watch_windows.c
+native_stub.c
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\exec\exec.internal_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\exec\exec.internal_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\parser\parser.blackbox_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\parser\parser.blackbox_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\parser\parser.internal_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\parser\parser.internal_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\vfs\vfs.blackbox_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\vfs\vfs.blackbox_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\vfs\vfs.internal_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\vfs\vfs.internal_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\exec\exec.blackbox_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\exec\exec.blackbox_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\native\native.internal_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\native\native.internal_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\web\web.internal_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\web\web.internal_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\cmd\main\main.internal_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\cmd\main\main.internal_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\native\native.blackbox_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\native\native.blackbox_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\web\web.blackbox_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\src\web\web.blackbox_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\cmd\main\main.blackbox_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\debug\test\cmd\main\main.blackbox_test.exp
+Total tests: 37, passed: 37, failed: 0.
+
+== native ==
+epoll.c
+io_unix.c
+c_buffer.c
+openssl.c
+kqueue.c
+runtime.c
+event_bus.c
+env.c
+io_windows.c
+dir.c
+iocp.c
+fd_util.c
+fs.c
+fs_native.c
+utf.c
+watch_inotify.c
+watch_kqueue.c
+backtrace.c
+schannel.c
+process.c
+signal.c
+stdio.c
+socket.c
+sync_io.c
+thread_pool.c
+native_stub.c
+watch_windows.c
+main.c
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\release\build\cmd\main\main.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\release\build\cmd\main\main.exp
+Finished. moon: ran 38 tasks, now up to date
+Artifacts:
+  MoonBitNine/moonshell/cmd/main  native  E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\native\release\build\cmd\main\main.exe
+
+== wasm ==
+Finished. moon: ran 5 tasks, now up to date
+Artifacts:
+  MoonBitNine/moonshell/src/web  wasm  E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\_build\wasm\release\build\src\web\web.wasm
+已生成 web/main.wasm（194507 字节）
+
+== cli help ==
+MoonShell 可移植 Shell
+
+用法：
+  moonshell -c 'echo hello'
+  moonshell script.sh
+  moonshell --vfs files.json script.sh
+  moonshell --trace-json script.sh
+  moonshell --trace-file trace.json script.sh
+  moonshell --no-external script.sh
+
+选项：
+  -c                 直接执行后面的脚本字符串
+  --vfs PATH         从 JSON 加载虚拟文件系统
+  --trace-json       输出包含 status/stdout/stderr/trace 的 JSON 信封
+  --trace-file PATH  保存 trace JSON，同时正常输出脚本结果
+  --no-external      禁用 native 外部命令
+  --help             显示此帮助
+
+== node ==
+ok 1 - 旧 run_json 输入输出字段保持兼容
+ok 2 - 旧协议保持只读，不伪造单步快照
+ok 3 - v2 事件序列严格递增
+ok 4 - 单步回放累计 stdout/stderr 并应用 VFS 差异
+ok 5 - 单步回放可后退并从初始快照重建
+ok 6 - 四类预算攻击预设完整且带中文标签
+6 passed
+✔ test\replay_contract.mjs (232.8894ms)
+moonshell wasm smoke: expansion, redirection, virtual fs, trace
+✔ test\web_node_check.mjs (181.4086ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 281.1689
+test_output_budget_during_assignment_expansion_skips_later_expansion_and_command (__main__.EngineRegressionTests.test_output_budget_during_assignment_expansion_skips_later_expansion_and_command) ... ok
+test_output_budget_during_input_target_expansion_skips_redirection (__main__.EngineRegressionTests.test_output_budget_during_input_target_expansion_skips_redirection) ... ok
+test_output_budget_during_word_expansion_skips_command_and_redirection (__main__.EngineRegressionTests.test_output_budget_during_word_expansion_skips_command_and_redirection) ... ok
+test_output_budget_halts_later_side_effects_and_status (__main__.EngineRegressionTests.test_output_budget_halts_later_side_effects_and_status) ... ok
+test_output_budget_prevents_and_or_fallback_side_effect (__main__.EngineRegressionTests.test_output_budget_prevents_and_or_fallback_side_effect) ... ok
+test_output_budget_stops_later_parts_inside_one_word (__main__.EngineRegressionTests.test_output_budget_stops_later_parts_inside_one_word) ... ok
+test_output_budget_stops_later_word_and_redirection_target_expansion (__main__.EngineRegressionTests.test_output_budget_stops_later_word_and_redirection_target_expansion) ... ok
+test_parameter_operator_precedes_hyphenated_replacement (__main__.EngineRegressionTests.test_parameter_operator_precedes_hyphenated_replacement) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.218s
+
+OK
+test_assignment_expansion_checks_budget_before_assignment (__main__.EngineBudgetGuardTests.test_assignment_expansion_checks_budget_before_assignment) ... ok
+test_final_budget_guard_precedes_command_execution (__main__.EngineBudgetGuardTests.test_final_budget_guard_precedes_command_execution) ... ok
+test_redirection_targets_check_budget_before_next_target (__main__.EngineBudgetGuardTests.test_redirection_targets_check_budget_before_next_target) ... ok
+test_word_expansion_checks_budget_before_next_word (__main__.EngineBudgetGuardTests.test_word_expansion_checks_budget_before_next_word) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+test_posix_child_and_parent_create_process_group (__main__.NativeStubProcessGroupTests.test_posix_child_and_parent_create_process_group) ... ok
+test_posix_timeout_kills_process_group_and_reaps_child (__main__.NativeStubProcessGroupTests.test_posix_timeout_kills_process_group_and_reaps_child) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+OK
+silent external command: status=124 elapsed=3.125s
+
+== external ==
+Traceback (most recent call last):
+  File "E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\scripts\crosscheck.py", line 169, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\scripts\crosscheck.py", line 129, in main
+    actual = run([binary, "-c"], case["script"], cwd, args.timeout)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\_build\final-clean-20261130-075727\moonshell\scripts\crosscheck.py", line 80, in run
+    completed = subprocess.run(
+                ^^^^^^^^^^^^^^^
+  File "E:\Anaconda3\Lib\subprocess.py", line 550, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\Anaconda3\Lib\subprocess.py", line 1028, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "E:\Anaconda3\Lib\subprocess.py", line 1540, in _execute_child
+    hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [WinError 1450] 系统资源不足，无法完成请求的服务。

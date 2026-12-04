@@ -1,0 +1,2 @@
+$ fuzz 1000
+total=1000 crashes=0 timeouts=0

@@ -1,0 +1,7 @@
+$ wasm
+Finished. moon: no work to do
+Artifacts:
+  MoonBitNine/moonshell/src/web  wasm  E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\wasm\release\build\src\web\web.wasm
+已生成 web/main.wasm（186390 字节）
+$ node
+moonshell wasm smoke: expansion, redirection, virtual fs, trace

@@ -1,0 +1,39 @@
+$ moon test -j 1
+backtrace.c
+c_buffer.c
+dir.c
+env.c
+epoll.c
+event_bus.c
+fd_util.c
+fs.c
+io_unix.c
+io_windows.c
+iocp.c
+kqueue.c
+openssl.c
+process.c
+runtime.c
+schannel.c
+signal.c
+socket.c
+stdio.c
+sync_io.c
+thread_pool.c
+utf.c
+watch_inotify.c
+watch_kqueue.c
+watch_windows.c
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\parser\parser.blackbox_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\parser\parser.blackbox_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\exec\exec.blackbox_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\exec\exec.blackbox_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\exec\exec.internal_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\exec\exec.internal_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\parser\parser.internal_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\parser\parser.internal_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\vfs\vfs.blackbox_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\vfs\vfs.blackbox_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\vfs\vfs.internal_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\vfs\vfs.internal_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\web\web.internal_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\web\web.internal_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\native\native.internal_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\native\native.internal_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\web\web.blackbox_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\web\web.blackbox_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\cmd\main\main.internal_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\cmd\main\main.internal_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\native\native.blackbox_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\src\native\native.blackbox_test.exp
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\cmd\main\main.blackbox_test.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\debug\test\cmd\main\main.blackbox_test.exp
+Total tests: 31, passed: 31, failed: 0.

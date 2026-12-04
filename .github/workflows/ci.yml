@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+env:
+  MOONBIT_INSTALL_VERSION: "0.1.20261023"
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MoonBit (unix)
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash -s -- "$MOONBIT_INSTALL_VERSION"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Install MoonBit (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          irm https://cli.moonbitlang.com/install/powershell.ps1 | iex
+          echo "$HOME\.moon\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+      - run: moon version
+      - run: moon update
+      - run: moon check --deny-warn
+      - run: moon test -j 1
+      - run: moon build --target native --release cmd/main
+      - name: Locate native binary
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "MOONSHELL_BIN=_build/native/release/build/cmd/main/main.exe" >> "$GITHUB_ENV"
+          else
+            echo "MOONSHELL_BIN=_build/native/release/build/cmd/main/main" >> "$GITHUB_ENV"
+          fi
+      - run: bash web/build.sh
+      - run: node test/web_node_check.mjs
+      - name: External output budget smoke
+        shell: bash
+        run: bash test/external_budget.sh "$MOONSHELL_BIN"
+      - name: Cross-check bash and dash
+        shell: bash
+        run: |
+          mkdir -p submission/evidence
+          python -I scripts/crosscheck.py --binary "$MOONSHELL_BIN" --count 1000 --out submission/evidence/crosscheck.json
+      - name: Fuzz mutated scripts
+        shell: bash
+        run: python -I scripts/fuzz.py --binary "$MOONSHELL_BIN" --count 1000 --out submission/evidence/fuzz.json
+      - name: Benchmark native core
+        shell: bash
+        run: python -I scripts/bench.py --binary "$MOONSHELL_BIN" --repeats 1 --out submission/evidence/bench.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moonshell-${{ runner.os }}
+          path: |
+            _build/native/release/build/cmd/main/main*
+            web/main.wasm
+            submission/evidence/crosscheck.json
+            submission/evidence/fuzz.json
+            submission/evidence/bench.json

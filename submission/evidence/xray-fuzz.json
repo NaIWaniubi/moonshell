@@ -1,0 +1,9 @@
+{
+  "tool": "moonshell-fuzz",
+  "seed": 20261129,
+  "total": 1000,
+  "crashes": 0,
+  "timeouts": 0,
+  "timeout_samples": [],
+  "failures": []
+}

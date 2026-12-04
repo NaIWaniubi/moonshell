@@ -1,0 +1,141 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "MoonBitNine/moonshell/src/parser"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn parse_program(String) -> Array[Command] raise ParseError
+
+pub fn parse_program_with_metrics(String) -> (Array[Command], ParseMetrics) raise ParseError
+
+// Errors
+pub(all) suberror ParseError {
+  Failure(String, Int32)
+} derive(Eq, @debug.Debug)
+pub fn ParseError::equal(Self, Self) -> Bool
+pub fn ParseError::not_equal(Self, Self) -> Bool
+pub fn ParseError::output(Self, &Logger) -> Unit
+pub fn ParseError::to_repr(Self) -> @debug.Repr
+pub fn ParseError::to_string(Self) -> String
+pub impl Show for ParseError
+
+// Types and methods
+pub(all) struct Assignment {
+  name : String
+  value : Word
+} derive(Eq, @debug.Debug)
+pub fn Assignment::equal(Self, Self) -> Bool
+pub fn Assignment::not_equal(Self, Self) -> Bool
+pub fn Assignment::to_repr(Self) -> @debug.Repr
+
+pub(all) struct CaseClause {
+  word : Word
+  cases : Array[(Array[String], Array[Command])]
+  default : Array[Command]
+} derive(@debug.Debug)
+pub fn CaseClause::to_repr(Self) -> @debug.Repr
+
+pub(all) enum Command {
+  Simple(SimpleCommand)
+  Pipeline(Array[Command])
+  AndOr(Array[(Bool, Command)])
+  Background(Command)
+  Not(Command)
+  Subshell(Array[Command])
+  Group(Array[Command])
+  If(IfClause)
+  For(ForClause)
+  While(WhileClause)
+  Case(CaseClause)
+  Function(String, Array[Command])
+} derive(@debug.Debug)
+pub fn Command::to_repr(Self) -> @debug.Repr
+
+pub(all) struct ForClause {
+  variable : String
+  words : Array[Word]
+  body : Array[Command]
+} derive(@debug.Debug)
+pub fn ForClause::to_repr(Self) -> @debug.Repr
+
+pub(all) struct IfClause {
+  condition : Array[Command]
+  then_body : Array[Command]
+  else_body : Array[Command]
+} derive(@debug.Debug)
+pub fn IfClause::to_repr(Self) -> @debug.Repr
+
+pub(all) struct ParseMetrics {
+  max_depth : Int32
+  input_length : Int32
+} derive(Eq, @debug.Debug)
+pub fn ParseMetrics::equal(Self, Self) -> Bool
+pub fn ParseMetrics::not_equal(Self, Self) -> Bool
+pub fn ParseMetrics::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Parser {
+  chars : Array[Char]
+  mut pos : Int32
+} derive(@debug.Debug)
+pub fn Parser::to_repr(Self) -> @debug.Repr
+
+pub(all) enum RedirOp {
+  In
+  Out
+  Append
+  HereDoc
+  HereDocStrip
+  ErrOut
+} derive(Eq, @debug.Debug)
+pub fn RedirOp::equal(Self, Self) -> Bool
+pub fn RedirOp::not_equal(Self, Self) -> Bool
+pub fn RedirOp::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Redirection {
+  fd : Int32
+  op : RedirOp
+  target : Word
+} derive(Eq, @debug.Debug)
+pub fn Redirection::equal(Self, Self) -> Bool
+pub fn Redirection::not_equal(Self, Self) -> Bool
+pub fn Redirection::to_repr(Self) -> @debug.Repr
+
+pub(all) struct SimpleCommand {
+  assignments : Array[Assignment]
+  words : Array[Word]
+  redirections : Array[Redirection]
+} derive(Eq, @debug.Debug)
+pub fn SimpleCommand::equal(Self, Self) -> Bool
+pub fn SimpleCommand::not_equal(Self, Self) -> Bool
+pub fn SimpleCommand::to_repr(Self) -> @debug.Repr
+
+pub(all) struct WhileClause {
+  condition : Array[Command]
+  body : Array[Command]
+} derive(@debug.Debug)
+pub fn WhileClause::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Word {
+  parts : Array[WordPart]
+} derive(Eq, @debug.Debug)
+pub fn Word::equal(Self, Self) -> Bool
+pub fn Word::not_equal(Self, Self) -> Bool
+pub fn Word::to_repr(Self) -> @debug.Repr
+
+pub(all) enum WordPart {
+  Literal(String)
+  SingleQuoted(String)
+  DoubleQuoted(Array[WordPart])
+  Variable(String)
+  CommandSubstitution(String)
+  Arithmetic(String)
+} derive(Eq, @debug.Debug)
+pub fn WordPart::equal(Self, Self) -> Bool
+pub fn WordPart::not_equal(Self, Self) -> Bool
+pub fn WordPart::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

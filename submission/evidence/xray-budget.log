@@ -1,0 +1,1 @@
+external budget smoke: status=125 stdout=1024 bytes

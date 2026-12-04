@@ -1,0 +1,33 @@
+$ moon build --target native --release cmd/main
+epoll.c
+c_buffer.c
+openssl.c
+io_unix.c
+kqueue.c
+event_bus.c
+fs_native.c
+dir.c
+fd_util.c
+env.c
+runtime.c
+iocp.c
+utf.c
+fs.c
+signal.c
+io_windows.c
+watch_inotify.c
+process.c
+watch_kqueue.c
+backtrace.c
+schannel.c
+stdio.c
+sync_io.c
+socket.c
+native_stub.c
+watch_windows.c
+thread_pool.c
+main.c
+  正在创建库 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\release\build\cmd\main\main.lib 和对象 E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\release\build\cmd\main\main.exp
+Finished. moon: ran 38 tasks, now up to date
+Artifacts:
+  MoonBitNine/moonshell/cmd/main  native  E:\myzcode\.zcode\workspace\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\moonbit-nine\moonshell\_build\native\release\build\cmd\main\main.exe

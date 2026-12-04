@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MoonShell 执行显微镜 — 可移植 Shell 回放实验室</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #050914;
+      --panel: rgba(13, 24, 44, .88);
+      --line: rgba(120, 158, 224, .22);
+      --line-strong: rgba(120, 158, 224, .5);
+      --text: #edf3ff;
+      --muted: #93a7cb;
+      --dim: #647998;
+      --mint: #71e2bd;
+      --blue: #7c9cff;
+      --violet: #b48cff;
+      --amber: #ffc46b;
+      --red: #ff8298;
+      --mono: "Cascadia Code", "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+      --sans: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      font: 14px/1.6 var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(900px 520px at 8% -10%, rgba(64, 99, 190, .28), transparent 60%),
+        radial-gradient(760px 480px at 100% 0%, rgba(93, 62, 170, .2), transparent 55%),
+        linear-gradient(rgba(122, 156, 218, .035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(122, 156, 218, .035) 1px, transparent 1px),
+        var(--bg);
+      background-size: auto, auto, 36px 36px, 36px 36px, auto;
+    }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--mint);
+      outline-offset: 3px;
+    }
+    code, pre, textarea { font-family: var(--mono); }
+    .shell { max-width: 1560px; margin: 0 auto; padding: 22px 28px 40px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 24px; }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-mark {
+      width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 11px;
+      background: linear-gradient(145deg, #8aa8ff, #6b4de0); color: #07101f; font: 800 17px/1 var(--mono);
+      box-shadow: 0 0 28px rgba(124, 156, 255, .35);
+    }
+    .brand-name { font-weight: 760; letter-spacing: -.02em; }
+    .brand-sub { color: var(--muted); font-size: 12px; }
+    .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px;
+      border: 1px solid var(--line); background: rgba(11, 22, 41, .72); color: var(--muted); font-size: 12px;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 12px var(--mint); }
+    .hero { display: grid; grid-template-columns: 1.35fr .65fr; gap: 22px; align-items: end; margin-bottom: 22px; }
+    .eyebrow { color: var(--mint); font: 700 11px/1.2 var(--mono); letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 9px 0 8px; font-size: clamp(30px, 4vw, 52px); line-height: 1.02; letter-spacing: -.045em; }
+    h1 span { background: linear-gradient(100deg, #fff, #9fb8ff 55%, #71e2bd); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { max-width: 840px; margin: 0; color: var(--muted); font-size: 15px; }
+    .hero-proof { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .proof { padding: 13px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); }
+    .proof strong { display: block; font: 750 20px/1.2 var(--mono); color: var(--text); }
+    .proof span { color: var(--muted); font-size: 11px; }
+    .workspace { display: grid; grid-template-columns: minmax(300px, .9fr) minmax(390px, 1.1fr) minmax(280px, .8fr); gap: 14px; align-items: stretch; }
+    .workspace > * { min-width: 0; }
+    .card {
+      position: relative; border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
+      background: linear-gradient(155deg, rgba(20, 36, 63, .9), rgba(8, 17, 33, .92));
+      box-shadow: 0 22px 60px rgba(0, 0, 0, .2);
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 13px 15px; border-bottom: 1px solid var(--line); }
+    .card-title { display: flex; align-items: center; gap: 8px; font-weight: 720; }
+    .index { color: var(--dim); font: 700 11px/1 var(--mono); }
+    .editor-card { display: flex; flex-direction: column; min-height: 720px; }
+    .editor-tools { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 12px 13px 0; }
+    select, input {
+      width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 9px; outline: none;
+      background: #081426; color: var(--text); padding: 9px 10px;
+    }
+    .budget-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 9px 13px 0; }
+    .budget-row label { color: var(--muted); font-size: 11px; }
+    .budget-row input { margin-top: 4px; font-family: var(--mono); }
+    .attack-presets { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 10px 13px 0; }
+    .attack {
+      border: 1px solid rgba(255, 196, 107, .28); border-radius: 8px; padding: 7px 8px;
+      background: rgba(255, 196, 107, .06); color: #e9c78e; font-size: 11px; text-align: left;
+    }
+    .attack:hover { background: rgba(255, 196, 107, .13); }
+    #script {
+      flex: 1; width: calc(100% - 26px); min-height: 300px; margin: 12px 13px; padding: 14px;
+      resize: vertical; border: 1px solid var(--line); border-radius: 11px; outline: none;
+      background: rgba(3, 10, 22, .82); color: #dce8ff; line-height: 1.65; tab-size: 2;
+    }
+    .run-row { display: flex; gap: 8px; padding: 0 13px 13px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid transparent; border-radius: 10px; padding: 10px 15px; font-weight: 740;
+      background: linear-gradient(135deg, #8aa8ff, #6f59e8); color: #07102a; transition: .18s ease;
+    }
+    .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn.secondary { background: #142644; color: var(--text); border-color: var(--line); }
+    .btn.ghost { background: transparent; color: var(--muted); border-color: var(--line); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .hint { color: var(--dim); font-size: 11px; align-self: center; }
+    .center-card { display: flex; flex-direction: column; min-height: 720px; }
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px 13px 0; }
+    .metric { padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: rgba(6, 15, 30, .55); }
+    .metric b { display: block; font: 700 16px/1.2 var(--mono); }
+    .metric span { color: var(--muted); font-size: 10px; }
+    .playback {
+      display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+      margin: 10px 13px 0; padding: 9px; border: 1px solid var(--line); border-radius: 11px; background: rgba(6, 15, 30, .55);
+    }
+    .playback button { padding: 7px 10px; font-size: 12px; }
+    .playback label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; }
+    .playback select { width: auto; padding: 5px 7px; }
+    .playback-position { margin-left: auto; color: var(--muted); font: 11px/1.4 var(--mono); }
+    .budget-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; padding: 10px 13px 0; }
+    .budget-item { padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: rgba(6, 15, 30, .5); }
+    .budget-item span { display: block; color: var(--muted); font-size: 10px; }
+    .budget-item b { display: block; margin: 2px 0 5px; font: 700 11px/1.3 var(--mono); }
+    .meter { height: 4px; overflow: hidden; border-radius: 999px; background: rgba(124, 156, 255, .12); }
+    .meter i { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--mint); transition: width .2s ease; }
+    .budget-item.exceeded .meter i { background: var(--red); }
+    .termination { margin: 8px 13px 0; color: var(--muted); font-size: 11px; }
+    .termination b { color: var(--amber); }
+    .tabs { display: flex; gap: 4px; padding: 12px 13px 0; }
+    .tab { padding: 7px 11px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; }
+    .tab.active { color: var(--text); border-color: var(--line); background: #142644; }
+    .tab-panel { display: none; flex: 1; min-height: 0; padding: 12px 13px 13px; }
+    .tab-panel.active { display: block; }
+    .streams { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; height: 100%; min-height: 360px; }
+    .stream { min-width: 0; display: flex; flex-direction: column; }
+    .stream h3 { margin: 0 0 6px; color: var(--muted); font: 700 10px/1.4 var(--mono); text-transform: uppercase; }
+    .output {
+      flex: 1; min-height: 330px; margin: 0; padding: 15px; overflow: auto; border-radius: 11px;
+      background: #030a15; color: #c9d9f8; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+    }
+    .output.error { color: #ff9bad; }
+    .timeline { display: flex; flex-direction: column; gap: 7px; max-height: 430px; overflow: auto; padding-right: 3px; }
+    .event {
+      display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; gap: 9px; align-items: start;
+      width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 9px;
+      background: rgba(7, 17, 33, .7); color: var(--text); text-align: left;
+    }
+    .event:hover { border-color: var(--line-strong); }
+    .event.active { border-color: var(--mint); box-shadow: 0 0 0 2px rgba(113, 226, 189, .12); background: rgba(20, 61, 61, .42); }
+    .event-kind { color: var(--blue); font: 700 10px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+    .event-kind.pipeline { color: var(--violet); }
+    .event-kind.redirect { color: var(--amber); }
+    .event-kind.budget { color: var(--red); }
+    .event-detail { color: #c4d4ef; font: 12px/1.55 var(--mono); overflow-wrap: anywhere; word-break: break-word; }
+    .event-status { min-width: 27px; text-align: center; padding: 1px 6px; border-radius: 999px; background: rgba(113, 226, 189, .12); color: var(--mint); font: 700 10px/1.7 var(--mono); }
+    .event-status.bad { color: var(--red); background: rgba(255, 130, 152, .12); }
+    .json-view { height: 100%; min-height: 360px; margin: 0; padding: 14px; overflow: auto; border-radius: 11px; background: #030a15; color: #9fb6e2; font-size: 11px; }
+    .xray-card { display: flex; flex-direction: column; min-height: 720px; }
+    .xray-section { padding: 12px 13px; border-bottom: 1px solid var(--line); }
+    .xray-section:last-child { border-bottom: 0; }
+    .section-label { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+    .pipeline-flow { display: flex; flex-direction: column; gap: 7px; }
+    .stage { position: relative; padding: 9px 10px 9px 13px; border: 1px solid rgba(180, 140, 255, .32); border-radius: 9px; background: rgba(88, 58, 160, .13); }
+    .stage:not(:last-child)::after { content: "↓"; position: absolute; left: 50%; bottom: -12px; color: var(--violet); font: 12px/1 var(--mono); transform: translateX(-50%); }
+    .stage.active { border-color: var(--mint); background: rgba(53, 122, 105, .2); box-shadow: 0 0 0 2px rgba(113, 226, 189, .1); }
+    .stage b { color: #d9c9ff; font: 700 11px/1.4 var(--mono); }
+    .stage span { display: block; color: var(--muted); font: 10px/1.5 var(--mono); overflow-wrap: anywhere; }
+    .ast { max-height: 250px; overflow: auto; padding-right: 3px; }
+    .ast-node { position: relative; margin: 5px 0 5px 10px; padding: 4px 6px 4px 13px; border-left: 1px solid rgba(124, 156, 255, .24); border-radius: 0 6px 6px 0; }
+    .ast-node::before { content: ""; position: absolute; left: -4px; top: 11px; width: 7px; height: 7px; border-radius: 2px; background: var(--blue); box-shadow: 0 0 9px rgba(124, 156, 255, .5); }
+    .ast-node.pipeline::before, .ast-node.andor::before { background: var(--violet); }
+    .ast-node.redirect::before { background: var(--amber); }
+    .ast-node.active { background: rgba(113, 226, 189, .12); border-left-color: var(--mint); }
+    .ast-node.active::before { background: var(--mint); box-shadow: 0 0 10px rgba(113, 226, 189, .7); }
+    .ast-meta { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+    .ast-kind { flex: 0 0 auto; color: var(--blue); font: 700 9px/1.5 var(--mono); text-transform: uppercase; }
+    .ast-label { color: #bfcee8; font: 11px/1.5 var(--mono); overflow-wrap: anywhere; word-break: break-word; }
+    .vfs-tree { display: flex; flex-direction: column; gap: 5px; max-height: 170px; overflow: auto; font: 11px/1.5 var(--mono); }
+    .vfs-file { display: flex; justify-content: space-between; gap: 8px; color: #b9cbea; padding: 2px 4px; border-radius: 5px; }
+    .vfs-file.changed { background: rgba(255, 196, 107, .12); color: #ffe0a8; }
+    .vfs-file span:first-child { overflow-wrap: anywhere; }
+    .vfs-file span:last-child { color: var(--dim); flex: 0 0 auto; }
+    .narrative { color: var(--muted); font-size: 12px; }
+    .narrative b { color: var(--text); }
+    .evidence-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+    .evidence-item { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: rgba(10, 21, 39, .68); }
+    .evidence-item strong { color: var(--mint); font: 750 15px/1.3 var(--mono); }
+    .evidence-item span { display: block; color: var(--muted); font-size: 11px; }
+    .footer { display: flex; justify-content: space-between; gap: 14px; margin-top: 18px; color: var(--dim); font-size: 11px; }
+    .running .dot { animation: pulse .8s infinite alternate; }
+    @keyframes pulse { from { opacity: .35; transform: scale(.8); } to { opacity: 1; transform: scale(1.2); } }
+    @media (max-width: 1180px) {
+      .workspace { grid-template-columns: 1fr 1fr; }
+      .xray-card { grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: 1fr 1.2fr 1fr; }
+      .xray-section { border-bottom: 0; border-right: 1px solid var(--line); }
+      .xray-section:last-child { border-right: 0; }
+    }
+    @media (max-width: 780px) {
+      .shell { padding: 16px; }
+      .hero, .workspace, .xray-card, .evidence-strip, .streams { grid-template-columns: 1fr; }
+      .xray-card { display: flex; }
+      .xray-section { border-right: 0; border-bottom: 1px solid var(--line); }
+      .metrics, .budget-grid { grid-template-columns: 1fr 1fr; }
+      .topbar { align-items: flex-start; }
+      .hero-proof { grid-template-columns: 1fr 1fr; }
+      .playback-position { width: 100%; margin-left: 0; }
+      .event { grid-template-columns: 74px minmax(0, 1fr) auto; }
+      .footer { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">M_</div>
+      <div><div class="brand-name">MoonShell 执行显微镜</div><div class="brand-sub">MoonBit Nine · Systems Software Collection</div></div>
+    </div>
+    <div class="top-actions">
+      <span class="pill"><i class="dot"></i> WASM 核心在线</span>
+      <button class="btn ghost" id="copy-report">复制报告</button>
+      <button class="btn ghost" id="download-report">下载 JSON</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div>
+      <div class="eyebrow">可单步回放的执行显微镜</div>
+      <h1>看见每一条命令<br><span>如何变成结果。</span></h1>
+      <p class="lead">解析、AST、展开、管道、重定向、预算与 trace 全部运行在 MoonBit WASM 核心。浏览器只回放核心事件：每一步的 stdout、stderr、VFS 差异、AST 节点与管道阶段都可核对。</p>
+    </div>
+    <div class="hero-proof">
+      <div class="proof"><strong>v2</strong><span>顺序事件与快照增量</span></div>
+      <div class="proof"><strong>4</strong><span>预算攻击预设</span></div>
+      <div class="proof"><strong>45</strong><span>可移植内建命令</span></div>
+      <div class="proof"><strong>0 伪造</strong><span>前端不执行 Shell</span></div>
+    </div>
+  </section>
+
+  <main class="workspace">
+    <section class="card editor-card">
+      <div class="card-head"><div class="card-title"><span class="index">01</span> 脚本输入</div><span class="pill">Ctrl + Enter</span></div>
+      <div class="editor-tools">
+        <select id="example" aria-label="示例脚本">
+          <option value="pipeline">管道回放</option>
+          <option value="flow">控制流与函数</option>
+          <option value="vfs">虚拟文件系统工作流</option>
+          <option value="budget">命令预算实验</option>
+          <option value="expand">展开与命令替换</option>
+        </select>
+        <button class="btn secondary" id="format">整理缩进</button>
+      </div>
+      <div class="budget-row">
+        <label>命令预算<input id="maxCommands" type="number" min="1" value="10000"></label>
+        <label>输出预算（字节）<input id="maxOutputBytes" type="number" min="1" value="1048576"></label>
+      </div>
+      <div class="attack-presets" role="group" aria-label="预算攻击预设">
+        <button class="attack" type="button" data-attack="output">输出爆炸</button>
+        <button class="attack" type="button" data-attack="commands">命令预算</button>
+        <button class="attack" type="button" data-attack="recursion">函数递归</button>
+        <button class="attack" type="button" data-attack="parse">解析嵌套</button>
+      </div>
+      <textarea id="script" aria-label="Shell 脚本" spellcheck="false"></textarea>
+      <div class="run-row">
+        <button class="btn" id="run">运行 WASM 核心</button>
+        <button class="btn secondary" id="reset">重置</button>
+        <span class="hint">纯 MoonBit · 无外部进程</span>
+      </div>
+    </section>
+
+    <section class="card center-card">
+      <div class="card-head"><div class="card-title"><span class="index">02</span> 执行回放</div><span class="pill" id="status">就绪</span></div>
+      <div class="metrics">
+        <div class="metric"><b id="metric-time">—</b><span>耗时 / μs</span></div>
+        <div class="metric"><b id="metric-commands">—</b><span>执行命令</span></div>
+        <div class="metric"><b id="metric-output">—</b><span>输出字节</span></div>
+        <div class="metric"><b id="metric-trace">—</b><span>Trace 事件</span></div>
+      </div>
+      <div class="playback" role="group" aria-label="回放控制">
+        <button class="btn secondary" id="prev" disabled>上一步</button>
+        <button class="btn" id="play" disabled>播放</button>
+        <button class="btn secondary" id="next" disabled>下一步</button>
+        <label for="speed">速度</label>
+        <select id="speed" aria-label="回放速度">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+        <span class="playback-position" id="playback-position">尚未运行</span>
+      </div>
+      <div class="budget-grid" aria-label="预算使用量">
+        <div class="budget-item" id="budget-commands-item"><span>命令预算</span><b id="budget-commands">—</b><div class="meter"><i id="budget-commands-bar"></i></div></div>
+        <div class="budget-item" id="budget-output-item"><span>输出预算</span><b id="budget-output">—</b><div class="meter"><i id="budget-output-bar"></i></div></div>
+        <div class="budget-item" id="budget-recursion-item"><span>递归预算</span><b id="budget-recursion">—</b><div class="meter"><i id="budget-recursion-bar"></i></div></div>
+        <div class="budget-item" id="budget-parse-item"><span>解析嵌套</span><b id="budget-parse">—</b><div class="meter"><i id="budget-parse-bar"></i></div></div>
+      </div>
+      <div class="termination" id="termination">终止原因：<b>尚未运行</b></div>
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="output" role="tab">输出</button>
+        <button class="tab" data-tab="trace" role="tab">事件时间线</button>
+        <button class="tab" data-tab="json" role="tab">JSON</button>
+      </div>
+      <div class="tab-panel active" data-panel="output">
+        <div class="streams">
+          <section class="stream"><h3>stdout</h3><pre class="output" id="stdout">等待运行</pre></section>
+          <section class="stream"><h3>stderr</h3><pre class="output" id="stderr">等待运行</pre></section>
+        </div>
+      </div>
+      <div class="tab-panel" data-panel="trace"><div class="timeline" id="trace"></div></div>
+      <div class="tab-panel" data-panel="json"><pre class="json-view" id="json"></pre></div>
+    </section>
+
+    <aside class="card xray-card">
+      <div class="card-head"><div class="card-title"><span class="index">03</span> 执行 X-Ray</div><span class="pill">事件驱动</span></div>
+      <section class="xray-section">
+        <div class="section-label"><span>管道阶段</span><span id="pipeline-count">0</span></div>
+        <div class="pipeline-flow" id="pipeline"><div class="narrative">运行管道示例后，这里会显示每个隔离阶段；当前事件对应阶段会高亮。</div></div>
+      </section>
+      <section class="xray-section">
+        <div class="section-label"><span>AST 结构</span><span id="ast-count">0</span></div>
+        <div class="ast" id="ast"><div class="narrative">节点 id 由核心生成，与 trace 的 nodeId 一一对应。</div></div>
+      </section>
+      <section class="xray-section">
+        <div class="section-label"><span>虚拟文件系统</span><span id="vfs-count">0</span></div>
+        <div class="vfs-tree" id="vfs"><div class="narrative">单步回放会应用核心给出的 VFS 差异，并高亮本次事件变化的路径。</div></div>
+      </section>
+      <section class="xray-section">
+        <div class="section-label"><span>回放说明</span></div>
+        <div class="narrative"><b>初始快照 → 顺序事件 → 当前快照</b><br>旧协议报告仍可查看最终结果，但不会伪造单步快照。若页面提示旧协议，请使用更新后的 WASM 重新运行。</div>
+      </section>
+    </aside>
+  </main>
+
+  <section class="evidence-strip">
+    <div class="evidence-item"><strong>Byte-stream</strong><span>管道按 Bytes 连接，不依赖文本约定</span></div>
+    <div class="evidence-item"><strong>Isolated</strong><span>管道 / subshell / 命令替换变量隔离</span></div>
+    <div class="evidence-item"><strong>Bounded</strong><span>命令、输出、递归、解析深度预算</span></div>
+    <div class="evidence-item"><strong>Replayable</strong><span>sequence + nodeId + 快照增量</span></div>
+  </section>
+
+  <footer class="footer"><span>MoonShell · Pure MoonBit · Apache-2.0</span><span>协议与证据：INTERFACES.md · submission/EVIDENCE.md</span></footer>
+</div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

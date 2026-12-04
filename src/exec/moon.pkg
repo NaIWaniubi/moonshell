@@ -1,0 +1,10 @@
+import {
+  "MoonBitNine/moonshell/src/parser" @parser,
+  "MoonBitNine/moonshell/src/vfs" @vfs,
+  "moonbitlang/core/debug",
+  "moonbitlang/core/hashmap",
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/bench",
+  "moonbitlang/core/string",
+  "moonbitlang/core/encoding/utf8",
+}

@@ -1,0 +1,10 @@
+import {
+  "MoonBitNine/moonshell/src/exec" @exec,
+  "MoonBitNine/moonshell/src/parser" @parser,
+  "MoonBitNine/moonshell/src/vfs" @vfs,
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "executable")

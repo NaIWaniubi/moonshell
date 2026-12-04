@@ -1,0 +1,25 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "MoonBitNine/moonshell/src/native"
+
+import {
+  "MoonBitNine/moonshell/src/exec",
+}
+
+// Values
+pub fn exit_process(Int32) -> Unit
+
+pub fn native_config(Bool) -> @exec.ShellConfig
+
+pub fn native_runner(String, Array[String], Bytes, Int32) -> (Int32, Bytes, Bytes)
+
+pub fn write_stderr(Bytes) -> Unit
+
+pub fn write_stdout(Bytes) -> Unit
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
