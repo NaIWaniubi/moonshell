@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using this metadata."
+title: "MoonShell"
+type: software
+authors:
+  - family-names: Chen
+    given-names: Yongrun
+repository-code: "https://github.com/NaIWaniubi/moonshell"
+license: Apache-2.0
