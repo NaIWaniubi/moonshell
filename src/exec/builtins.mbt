@@ -305,11 +305,11 @@ fn run_builtin(shell : Shell, name : String, args : Array[String], stdin : Bytes
         }
       }
     }
-    "eval" => Some(shell.run_script(args.join(" ")).to_cmd_result())
+    "eval" => Some(shell.run_script_nested(args.join(" ")).to_cmd_result())
     "source" | "." => {
       if args.length() == 0 { Some(error_result(2, "source: missing file")) } else {
         let data = shell.fs.read(shell.resolve_path(args[0])) catch { _ => return Some(error_result(1, "source: cannot read file")) }
-        Some(shell.run_script(bytes_text(data)).to_cmd_result())
+        Some(shell.run_script_nested(bytes_text(data)).to_cmd_result())
       }
     }
     "exit" => {

@@ -63,6 +63,46 @@ test "enforces command and output budgets" {
   assert_true(output_result.stdout.length() <= 4)
 }
 
+test "output budget caps stdout and stderr together" {
+  let shell = @exec.Shell::new({ virtual_fs: true, allow_external: false, max_commands: 100, max_output_bytes: 4, external_runner: @exec.no_external })
+  let result = shell.run_script("printf 123456")
+  assert_eq(result.status, 125)
+  assert_true(result.stdout.length() + result.stderr.length() <= 4)
+  assert_eq(result.termination_reason, "output")
+}
+
+test "double quoted arithmetic respects the nesting budget" {
+  let script = StringBuilder::StringBuilder()
+  script.write_string("echo \"$[")
+  for _ in 0..<300 { script.write_char('(') }
+  script.write_char('1')
+  for _ in 0..<300 { script.write_char(')') }
+  script.write_string("]\"")
+  let result = @exec.Shell::default().run_script(script.to_string())
+  assert_eq(result.status, 2)
+  assert_eq(result.termination_reason, "parse")
+}
+
+test "nested eval does not reset an exhausted output budget" {
+  let shell = @exec.Shell::new({ virtual_fs: true, allow_external: false, max_commands: 100, max_output_bytes: 4, external_runner: @exec.no_external })
+  let first = shell.run_script("printf 123456")
+  assert_eq(first.status, 125)
+  let nested = shell.run_script_nested("touch /after")
+  assert_eq(nested.status, 125)
+  assert_false(shell.fs.exists("/after"))
+  assert_eq(shell.termination_reason, "output")
+}
+
+test "here document bodies do not participate in nesting checks" {
+  let script = StringBuilder::StringBuilder()
+  script.write_string("cat <<EOF\n")
+  for _ in 0..<300 { script.write_string("(\n") }
+  script.write_string("EOF\n")
+  let result = @exec.Shell::default().run_script(script.to_string())
+  assert_eq(result.status, 0)
+  assert_eq(result.stdout.length(), 600)
+}
+
 test "parameter operators parse before hyphens in replacement text" {
   let shell = @exec.Shell::default()
   let result = shell.run_script("X=set; printf '%s\\n' \"${X:+a-b}\"; X=; printf '%s\\n' \"${X:=a-b}\" \"$X\"")

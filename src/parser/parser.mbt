@@ -97,6 +97,8 @@ pub(all) struct ParseMetrics {
 pub(all) struct Parser {
   chars : Array[Char]
   mut pos : Int
+  mut depth : Int
+  mut max_depth : Int
 } derive(Debug)
 
 fn Parser::peek(self : Parser) -> Char {
@@ -677,6 +679,15 @@ fn Parser::function(self : Parser) -> Command raise ParseError {
 }
 
 fn Parser::command(self : Parser) -> Command raise ParseError {
+  if self.depth >= 256 { raise self.error("command nesting too deep") }
+  self.depth += 1
+  if self.depth > self.max_depth { self.max_depth = self.depth }
+  let result = self.command_inner()
+  self.depth -= 1
+  result
+}
+
+fn Parser::command_inner(self : Parser) -> Command raise ParseError {
   self.skip_hspace()
   if self.peek() == '(' { return self.subshell() }
   if self.peek() == '{' { return self.group() }
@@ -705,27 +716,101 @@ fn validate_complexity(input : String) -> ParseMetrics raise ParseError {
   if chars.length() > 1_000_000 { raise ParseError::Failure("input exceeds 1000000 characters", 0) }
   let mut depth = 0
   let mut max_depth = 0
-  for c in chars {
+  let mut index = 0
+  let mut single_quoted = false
+  let mut double_quoted = false
+  let mut backtick_quoted = false
+  let mut arithmetic_mode = 0
+  let mut arithmetic_depth = 0
+  while index < chars.length() {
+    let c = chars[index]
+    if arithmetic_mode == 1 {
+      if c == '(' {
+        arithmetic_depth += 1
+        if arithmetic_depth > 256 { raise ParseError::Failure("arithmetic nesting depth exceeds 256", index) }
+        if arithmetic_depth > max_depth { max_depth = arithmetic_depth }
+      } else if c == ')' {
+        arithmetic_depth = (arithmetic_depth - 1).max(0)
+      } else if c == ']' {
+        arithmetic_mode = 0
+        arithmetic_depth = 0
+      }
+      index += 1
+      continue
+    }
+    if arithmetic_mode == 2 {
+      if c == '(' {
+        arithmetic_depth += 1
+        if arithmetic_depth > 256 { raise ParseError::Failure("arithmetic nesting depth exceeds 256", index) }
+        if arithmetic_depth > max_depth { max_depth = arithmetic_depth }
+      } else if c == ')' {
+        if arithmetic_depth == 0 && index + 1 < chars.length() && chars[index + 1] == ')' {
+          arithmetic_mode = 0
+          index += 2
+          continue
+        }
+        arithmetic_depth = (arithmetic_depth - 1).max(0)
+      }
+      index += 1
+      continue
+    }
+    if c == '$' && index + 1 < chars.length() && chars[index + 1] == '[' {
+      arithmetic_mode = 1
+      arithmetic_depth = 0
+      index += 2
+      continue
+    }
+    if c == '$' && index + 2 < chars.length() && chars[index + 1] == '(' && chars[index + 2] == '(' {
+      arithmetic_mode = 2
+      arithmetic_depth = 0
+      index += 3
+      continue
+    }
+    if single_quoted {
+      if c == '\'' { single_quoted = false }
+      index += 1
+      continue
+    }
+    if double_quoted {
+      if c == '\\' { index += 2; continue }
+      if c == '"' { double_quoted = false }
+      index += 1
+      continue
+    }
+    if backtick_quoted {
+      if c == '\\' { index += 2; continue }
+      if c == '`' { backtick_quoted = false }
+      index += 1
+      continue
+    }
+    if c == '\\' { index += 2; continue }
+    if c == '\'' { single_quoted = true; index += 1; continue }
+    if c == '"' { double_quoted = true; index += 1; continue }
+    if c == '`' { backtick_quoted = true; index += 1; continue }
+    if c == '#' && (index == 0 || chars[index - 1] == ' ' || chars[index - 1] == '\t' || chars[index - 1] == '\n') {
+      while index < chars.length() && chars[index] != '\n' { index += 1 }
+      continue
+    }
     if c == '(' || c == '{' || c == '[' {
       depth += 1
       if depth > max_depth { max_depth = depth }
-      if depth > 256 { raise ParseError::Failure("nesting depth exceeds 256", 0) }
     } else if c == ')' || c == '}' || c == ']' {
       depth = (depth - 1).max(0)
     }
+    index += 1
   }
   { max_depth, input_length: chars.length() }
 }
 
 pub fn parse_program_with_metrics(input : String) -> (Array[Command], ParseMetrics) raise ParseError {
   let metrics = validate_complexity(input)
-  let parser = Parser::{ chars: input.to_array(), pos: 0 }
+  let parser = Parser::{ chars: input.to_array(), pos: 0, depth: 0, max_depth: 0 }
   parser.skip_newlines()
   if parser.pos >= parser.chars.length() { return ([], metrics) }
   let commands = parser.list_until([])
   parser.skip_newlines()
   if parser.pos != parser.chars.length() { raise parser.error("unexpected token") }
-  (commands, metrics)
+  (commands, { max_depth: parser.max_depth.max(metrics.max_depth), input_length: metrics.input_length })
 }
 
 pub fn parse_program(input : String) -> Array[Command] raise ParseError {

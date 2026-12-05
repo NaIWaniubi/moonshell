@@ -215,3 +215,20 @@ node test/replay_contract.mjs
 - 主线程复验：MoonBit 37/37、native/WASM 194,394 字节、Node 6/6、引擎回归 7/7、静态预算守卫 4/4、C 静态回归 2/2、Windows C 超时 3.036s、完整 bash/dash 1000/1000。
 - 环境边界：`native_stub_process_group.sh` 明确要求 POSIX host；当前 WSL 仅有 docker-desktop、无 Ubuntu/Linux 编译器，未冒充 POSIX 进程组运行时通过。
 - 终审 medium 补修：`expand_part` / `expand_concat` / `expand_word` 在词内每个展开段后立即检查预算，超限不再执行后续命令替换或 `${x:=...}`。引擎回归 8/8，WASM 194,507 字节。
+
+## 2026-12-05 optimization
+
+- Made complexity validation quote- and comment-aware, avoiding false nesting failures for literal delimiters.
+- Preserved empty and nested directories through VFS JSON round-trips.
+- Capped stdout and stderr together when the output budget is exceeded.
+- Added regressions for all three issues.
+- `moon check --deny-warn`: passed; `moon test -j 1`: 40/40 passed.
+- Native/WASM/Node smoke: passed; generated `web/main.wasm` 198,872 bytes.
+- bash/dash cross-check: 1000/1000; fuzz: 1000 cases, 0 crashes, 0 timeouts.
+
+## 2026-12-05 critic remediation
+
+- Added arithmetic-aware nesting checks for `$[...]` and `$((...))` inside double quotes.
+- Added a parser command-depth guard; here-document literal brackets no longer trigger false nesting failures.
+- Added nested `eval`/`source` execution that preserves exhausted output budgets and termination state.
+- Added regressions for all three cases; MoonBit tests are now 43/43.

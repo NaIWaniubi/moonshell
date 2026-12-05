@@ -114,6 +114,19 @@ test "parser rejects excessive nesting before recursion" {
   fail("excessive nesting accepted")
 }
 
+test "complexity validation ignores delimiters inside quotes and comments" {
+  let quoted = StringBuilder::StringBuilder()
+  quoted.write_string("printf '")
+  for _ in 0..<300 { quoted.write_char('(') }
+  quoted.write_string("'")
+  assert_eq(@parser.parse_program(quoted.to_string()).length(), 1)
+  let commented = StringBuilder::StringBuilder()
+  commented.write_string("# ")
+  for _ in 0..<300 { commented.write_char('{') }
+  commented.write_string("\necho ok")
+  assert_eq(@parser.parse_program(commented.to_string()).length(), 1)
+}
+
 test "parser rejects unmatched closing delimiters without looping" {
   let _ = @parser.parse_program("echo )") catch { _ => return }
   fail("unmatched closing delimiter accepted")

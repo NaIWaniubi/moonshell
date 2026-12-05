@@ -97,7 +97,7 @@ python -I scripts/bench.py \
 
 | 检查 | 结果 |
 |---|---|
-| MoonBit 单元/黄金测试 | 37/37 |
+| MoonBit 单元/黄金测试 | 43/43 |
 | bash + dash 对拍 | 1000/1000，无跳过 |
 | 随机脚本变异 | 1000 组，0 crash，0 timeout |
 | native 外部管道 | `echo hello \| tr a-z A-Z` → `HELLO` |

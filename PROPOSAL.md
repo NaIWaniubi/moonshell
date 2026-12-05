@@ -22,7 +22,7 @@ MoonShell 用纯 MoonBit 实现词法/AST、参数与命令替换、算术、glo
 
 ## 验证
 
-- MoonBit `check --deny-warn` 通过，单元/黄金测试 37/37。
+- MoonBit `check --deny-warn` 通过，单元/黄金测试 43/43。
 - 1000 组确定性脚本与 bash、dash 的退出码/stdout/stderr 全部一致，无跳过。
 - 1000 组随机脚本变异：0 crash、0 timeout。
 - native 外部命令管道、WASM Node smoke、真实浏览器演示通过。

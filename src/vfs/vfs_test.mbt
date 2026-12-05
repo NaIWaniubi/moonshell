@@ -19,6 +19,18 @@ test "memory filesystem loads JSON fixtures" {
   assert_eq(fs.read("/a.txt").to_array(), b"alpha".to_array())
 }
 
+test "memory filesystem json roundtrip preserves empty and nested directories" {
+  let fs = @vfs.MemoryFS::new()
+  fs.mkdir("/empty")
+  fs.mkdir("/work")
+  fs.mkdir("/work/nested")
+  fs.write("/work/nested/file.txt", b"data", false)
+  let restored = @vfs.MemoryFS::from_json(fs.to_json())
+  assert_true(restored.is_dir("/empty"))
+  assert_true(restored.is_dir("/work/nested"))
+  assert_eq(restored.read("/work/nested/file.txt").to_array(), b"data".to_array())
+}
+
 test "memory filesystem exports a JSON snapshot" {
   let fs = @vfs.MemoryFS::new()
   fs.write("/a.txt", b"alpha", false)

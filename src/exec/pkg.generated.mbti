@@ -103,6 +103,7 @@ pub fn Shell::filesystem(Self) -> @vfs.MemoryFS
 pub fn Shell::new(ShellConfig) -> Self
 pub fn Shell::run(Self, Array[@parser.Command]) -> ExecResult
 pub fn Shell::run_script(Self, String) -> ExecResult
+pub fn Shell::run_script_nested(Self, String) -> ExecResult
 pub fn Shell::set_fs(Self, @vfs.MemoryFS) -> Unit
 pub fn Shell::set_parse_depth(Self, Int32) -> Unit
 pub fn Shell::set_stdin(Self, Bytes) -> Unit

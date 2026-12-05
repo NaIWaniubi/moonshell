@@ -78,6 +78,8 @@ pub fn ParseMetrics::to_repr(Self) -> @debug.Repr
 pub(all) struct Parser {
   chars : Array[Char]
   mut pos : Int32
+  mut depth : Int32
+  mut max_depth : Int32
 } derive(@debug.Debug)
 pub fn Parser::to_repr(Self) -> @debug.Repr
 

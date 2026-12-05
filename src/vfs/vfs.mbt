@@ -150,16 +150,44 @@ pub fn MemoryFS::from_json(json : String) -> MemoryFS raise FsError {
   let fs = MemoryFS::new()
   let parsed = @json.parse(json) catch { _ => raise FsError::InvalidPath }
   match parsed {
-    Object(fields) => match fields.get("files") {
-      Some(Object(files)) => {
-        for entry in files {
-          match entry.1 {
-            String(text) => fs.write("/" + entry.0, @utf8.encode(text), false)
-            _ => raise FsError::InvalidPath
+    Object(fields) => {
+      match fields.get("dirs") {
+        Some(Array(items)) => {
+          let paths : Array[String] = []
+          for item in items {
+            match item {
+              String(path) => paths.push(path)
+              _ => raise FsError::InvalidPath
+            }
+          }
+          paths.sort_by(fn(a, b) { a.length().compare(b.length()) })
+          for path in paths {
+            if path != "/" { fs.mkdir(path) }
           }
         }
+        None => ()
+        _ => raise FsError::InvalidPath
       }
-      _ => raise FsError::InvalidPath
+      match fields.get("files") {
+        Some(Object(files)) => {
+          for entry in files {
+            match entry.1 {
+              String(text) => {
+                let normalized = normalize("/" + entry.0)
+                let parts = normalized.split("/").to_array()
+                let mut current = ""
+                for i in 1..<(parts.length() - 1) {
+                  current += "/" + parts[i].to_owned()
+                  if !fs.is_dir(current) { fs.mkdir(current) }
+                }
+                fs.write(normalized, @utf8.encode(text), false)
+              }
+              _ => raise FsError::InvalidPath
+            }
+          }
+        }
+        _ => raise FsError::InvalidPath
+      }
     }
     _ => raise FsError::InvalidPath
   }

@@ -648,11 +648,15 @@ fn Shell::limit_output(self : Shell, result : CmdResult) -> CmdResult {
     result
   } else {
     let remaining = (self.config.max_output_bytes - self.output_bytes).max(0)
-    let stdout = result.stdout.get_view(start=0, end=remaining.min(result.stdout.length())).unwrap().to_owned()
+    let message = @utf8.encode("output budget exceeded\n")
+    let message_length = message.length().min(remaining)
+    let stdout_length = result.stdout.length().min(remaining - message_length)
+    let stdout = result.stdout.get_view(start=0, end=stdout_length).unwrap().to_owned()
+    let stderr = message.get_view(start=0, end=message_length).unwrap().to_owned()
     self.output_bytes = self.config.max_output_bytes
     self.output_exceeded = true
     self.termination_reason = "output"
-    CmdResult::{ status: 125, stdout, stderr: @utf8.encode("output budget exceeded\n") }
+    CmdResult::{ status: 125, stdout, stderr }
   }
 }
 
@@ -961,11 +965,13 @@ fn Shell::exec_command(self : Shell, command : @parser.Command, stdin : Bytes, n
   }
 }
 
-pub fn Shell::run(self : Shell, commands : Array[@parser.Command]) -> ExecResult {
+fn Shell::run_inner(self : Shell, commands : Array[@parser.Command], reset : Bool) -> ExecResult {
   self.set_input(Bytes::from_array([]))
-  self.base_fs_revision = self.fs.revision()
-  self.termination_reason = ""
-  self.output_exceeded = false
+  if reset {
+    self.base_fs_revision = self.fs.revision()
+    self.termination_reason = ""
+    self.output_exceeded = false
+  }
   let started = @bench.monotonic_clock_start()
   let result = self.exec_list(commands, Bytes::from_array([]), "")
   let elapsed = @bench.monotonic_clock_end(started)
@@ -982,7 +988,11 @@ pub fn Shell::run(self : Shell, commands : Array[@parser.Command]) -> ExecResult
   }
 }
 
-pub fn Shell::run_script(self : Shell, input : String) -> ExecResult {
+pub fn Shell::run(self : Shell, commands : Array[@parser.Command]) -> ExecResult {
+  self.run_inner(commands, true)
+}
+
+fn Shell::parse_and_run(self : Shell, input : String, reset : Bool) -> ExecResult {
   let (commands, metrics) = try @parser.parse_program_with_metrics(input) catch { error =>
     {
     self.termination_reason = "parse"
@@ -990,7 +1000,15 @@ pub fn Shell::run_script(self : Shell, input : String) -> ExecResult {
     }
   }
   self.set_parse_depth(metrics.max_depth)
-  self.run(commands)
+  self.run_inner(commands, reset)
+}
+
+pub fn Shell::run_script(self : Shell, input : String) -> ExecResult {
+  self.parse_and_run(input, true)
+}
+
+pub fn Shell::run_script_nested(self : Shell, input : String) -> ExecResult {
+  self.parse_and_run(input, false)
 }
 
 pub fn Shell::set_stdin(self : Shell, data : Bytes) -> Unit {

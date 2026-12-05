@@ -1,6 +1,6 @@
 {
   "tool": "moonshell-crosscheck",
-  "binary": "E:\\myzcode\\.zcode\\workspace\\draft-08a6eb77-4836-419f-8ccc-0091e02883d5\\moonbit-nine\\moonshell\\_build\\native\\release\\build\\cmd\\main\\main.exe",
+  "binary": "I:\\myzcode\\.zcode\\workspace\\draft-028811b6-b71d-4b15-b7e8-f7839fcde306\\moonbit-nine-optimization-20261205\\moonshell\\_build\\native\\release\\build\\cmd\\main\\main.exe",
   "total": 1000,
   "passed": 1000,
   "failed": 0,
