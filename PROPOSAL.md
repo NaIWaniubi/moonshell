@@ -35,3 +35,7 @@ native 运行 `echo hello | tr a-z A-Z`；WASM 页面运行变量、命令替换
 ## 边界
 
 v1 不是完整 POSIX 认证实现，不支持交互式作业控制、异步后台进程、信号、`ulimit`、数组、`[[ ]]`、进程替换。native 外部命令受平台 shell 规则约束；WASM 明确禁用进程与宿主文件系统。所有未支持项均在 README、INTERFACES 与 EVIDENCE 中列明。
+
+## 开源许可
+
+Apache-2.0，仓库根目录提供 `LICENSE`。
