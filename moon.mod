@@ -8,7 +8,7 @@ license = "Apache-2.0"
 
 preferred_target = "native"
 
-description = "Portable POSIX-style shell interpreter in pure MoonBit with pipelines, redirections, expansions, builtins, virtual FS, native CLI, and WASM trace demo"
+description = "Embeddable constrained-script execution core in pure MoonBit with deterministic VFS, budgets, replayable traces, native CLI, and WASM lab"
 
 import {
   "moonbitlang/x@0.5.6",

@@ -232,3 +232,13 @@ node test/replay_contract.mjs
 - Added a parser command-depth guard; here-document literal brackets no longer trigger false nesting failures.
 - Added nested `eval`/`source` execution that preserves exhausted output budgets and termination state.
 - Added regressions for all three cases; MoonBit tests are now 43/43.
+
+## 2026-12-08 初审驳回整改：嵌入核心定位
+
+- 新增 `docs/POSITIONING.md`：明确不替代 Bash/dash/BusyBox，定位为 MoonBit 应用内的可嵌入受限脚本核心。
+- 新增 `docs/CONFORMANCE.md`：记录支持子集、未支持项、bash/dash 对拍白名单与“不声称完整 POSIX 认证”的边界。
+- 新增 `cmd/embed`：通过公开 `Shell` API 在 VFS 中执行写入、读取和循环；外部 runner 一旦被调用即 abort。
+- 新增嵌入回归：外部 runner 零调用、VFS 内容正确、trace 非空、预算超限返回结构化 termination reason。
+- 本轮 `moon check --deny-warn` 通过，`moon test -j 1` 45/45 通过。
+- `moon run cmd/embed` 实际输出：status 0、stdout `[alpha]\n[beta]\n`、trace_events 11、commands_run 8、VFS 内容 `alpha\nbeta\n`、termination_reason 为空。
+- 本轮复验：native CLI 与 `cmd/embed` release 构建通过；WASM 200,118 字节；Node smoke 与 replay 6/6 通过；bash/dash 对拍 1000/1000、0 skipped；随机变异 1000 组、0 crash、0 timeout。

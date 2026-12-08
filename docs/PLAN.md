@@ -2,7 +2,7 @@
 
 ## 目标
 
-纯 MoonBit 可移植 POSIX Shell 解释器：词法语法、管道/重定向/命令替换/here-doc、变量/glob、30+ 内建、浏览器虚拟文件系统与执行追踪。对标 POSIX IEEE 1003.1、bash、dash；明确不支持交互式作业控制。
+纯 MoonBit 可嵌入受限脚本执行核心：词法语法、管道/重定向/命令替换/here-doc、变量/glob、45 内建、确定性 VFS、资源预算、可回放 trace、native CLI 与 WASM 实验室。对标 POSIX IEEE 1003.1、bash、dash 的支持子集；明确不替代系统 Shell，也不支持交互式作业控制。
 
 ## 切片
 
@@ -25,6 +25,7 @@
 | SH-A5 | 不支持交互式作业控制，文档明确 |
 | SH-A6 | trace 可解释每个命令/重定向/退出码 |
 | SH-A7 | 恶意深嵌套/超长输入有预算，不栈溢出 |
+| SH-A8 | `cmd/embed` 使用公开核心 API，外部 runner 零调用 |
 
 ## 风险与回滚
 

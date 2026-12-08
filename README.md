@@ -1,8 +1,10 @@
 # MoonShell
 
-**纯 MoonBit 的可移植 POSIX 风格 Shell 解释器：同一核心同时构建 native CLI 与浏览器 WASM 执行显微镜。**
+**纯 MoonBit 的可嵌入受限脚本执行核心：同一核心同时构建 native CLI 与浏览器 WASM 执行显微镜。**
 
-MoonShell 不把词法、解析、展开、管道、重定向、控制流和内建命令委托给宿主 Shell。native 模式只把“外部命令”作为显式平台边界；WASM 模式完全使用虚拟文件系统。执行预算、trace 和错误语义是一等接口。
+MoonShell 不把词法、解析、展开、管道、重定向、控制流和内建命令委托给宿主 Shell。native 模式只把“外部命令”作为显式平台边界；WASM 和嵌入模式完全使用虚拟文件系统。执行预算、trace 和错误语义是一等接口。
+
+> MoonShell 不替代 Bash、dash 或 BusyBox，也不是登录 Shell。它面向需要在 MoonBit 应用内部执行受限脚本、获得确定性 VFS、资源预算和可回放 trace 的开发者。定位与对比见 [`docs/POSITIONING.md`](docs/POSITIONING.md)，支持子集与对拍边界见 [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md)。
 
 ## 快速开始
 
@@ -35,6 +37,16 @@ bash scripts/run-native.sh -c 'printf "a\nb\n" | while read x; do echo "[$x]"; d
 - 安全预算：输入长度 1,000,000 字符、嵌套深度 256、命令数、输出字节、函数递归 128；畸形右括号不会造成解析死循环。
 - native CLI：`-c`、脚本文件、VFS fixture、JSON trace、trace 文件、外部命令开关与预算参数。
 - WASM 执行显微镜：AST 树、管道阶段、v2 顺序 trace、单步快照回放、实时指标、VFS 差异、四类预算攻击预设、报告复制/下载。
+
+## 嵌入示例
+
+`cmd/embed` 展示如何把 MoonShell 作为 MoonBit 应用内的受限脚本核心：
+
+```bash
+moon run cmd/embed
+```
+
+示例创建 `allow_external=false` 的 `Shell`，传入一个一旦被调用就 abort 的外部 runner，在虚拟文件系统中执行读写与循环，并输出 status、stdout、trace 数量、命令数和 VFS 内容。该路径不启动任何宿主进程。
 
 ## 浏览器演示
 
@@ -72,6 +84,7 @@ moon test -j 1
 
 # native / WASM
 moon build --target native --release cmd/main
+moon run cmd/embed
 bash web/build.sh
 node test/web_node_check.mjs
 node test/replay_contract.mjs
@@ -97,7 +110,7 @@ python -I scripts/bench.py \
 
 | 检查 | 结果 |
 |---|---|
-| MoonBit 单元/黄金测试 | 43/43 |
+| MoonBit 单元/黄金测试 | 45/45 |
 | bash + dash 对拍 | 1000/1000，无跳过 |
 | 随机脚本变异 | 1000 组，0 crash，0 timeout |
 | native 外部管道 | `echo hello \| tr a-z A-Z` → `HELLO` |
@@ -117,15 +130,17 @@ src/vfs      规范化内存文件系统
 src/native   C FFI、外部命令 runner、字节输出
 src/web      WASM JSON 协议
 cmd/main     native CLI
+cmd/embed     可嵌入核心示例（禁止外部进程）
 web          浏览器执行显微镜、v2 回放状态机与 WASM 宿主胶水
 scripts      对拍、变异、基准、一键运行
 tests        真实脚本与 VFS fixture
+docs         定位、一致性范围、架构与测试说明
 submission   申报与验收证据
 ```
 
 ## 边界
 
-- 不是完整 POSIX 认证实现；不支持交互式作业控制、异步后台进程、信号、`ulimit`、数组、`[[ ]]`、进程替换。
+- 不替代 Bash/dash/BusyBox，不做登录 Shell 或完整 POSIX 认证；不支持交互式作业控制、异步后台进程、信号、`ulimit`、数组、`[[ ]]`、进程替换。
 - 管道阶段、subshell、命令替换隔离变量；管道左端变量不会回写父 Shell。
 - `times/trap/ulimit/kill` 明确返回不支持，不伪造成功；`wait/jobs` 在同步非交互模型中返回空结果。
 - native 外部命令在 POSIX 通过 `/bin/sh -c` 执行；Windows 通过 `CreateProcessW` 直接执行命令行。复杂 Windows 元字符未做穷举测试。

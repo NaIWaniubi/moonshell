@@ -240,3 +240,22 @@ WASM 只能使用内建与虚拟文件系统，外部进程和宿主文件系统
 - 不支持信号处理、`ulimit`、真实 CPU 时间统计；相应内建明确报错或返回非交互空结果。
 - native 外部命令依赖平台系统 shell；Windows 使用 `cmd.exe` 语义，POSIX 使用 `/bin/sh` 语义。
 - 当前 v1 不是完整 POSIX conformance 实现；验收以 bash/dash 对拍、黄金测试与明确白名单为准。
+
+## 嵌入式核心
+
+`cmd/embed` 展示公开 API 的最小用法：
+
+```mbt
+let shell = @exec.Shell::new({
+  virtual_fs: true,
+  allow_external: false,
+  max_commands: 1_000,
+  max_output_bytes: 65_536,
+  external_runner: forbidden_external,
+})
+let result = shell.run_script(script)
+let fs_bytes = shell.fs.read("/work/input") catch { _ => Bytes::from_array([]) }
+let fs_text = @utf8.decode_lossy(fs_bytes)
+```
+
+`forbidden_external` 在被调用时直接 abort，因此该示例路径不可能启动宿主进程。嵌入调用方仍可通过 `ExecResult` 获得 status、stdout/stderr、trace、budgets 与 termination reason，并通过 `filesystem()` 检查 VFS 结果。

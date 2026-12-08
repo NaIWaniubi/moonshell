@@ -231,3 +231,39 @@ test "AST X-ray describes pipelines and simple commands" {
   assert_true(rendered.contains("simple"))
   assert_true(rendered.contains("echo hi"))
 }
+
+test "embedded core runs without invoking an external runner" {
+  let external_calls : Array[String] = []
+  let runner = fn(name : String, args : Array[String], stdin : Bytes, max_bytes : Int) -> (Int, Bytes, Bytes) {
+    external_calls.push(name)
+    @exec.no_external(name, args, stdin, max_bytes)
+  }
+  let shell = @exec.Shell::new({
+    virtual_fs: true,
+    allow_external: false,
+    max_commands: 1_000,
+    max_output_bytes: 65_536,
+    external_runner: runner,
+  })
+  let result = shell.run_script("mkdir /work; printf 'alpha\\nbeta\\n' > /work/input; cat /work/input | while read line; do printf '[%s]\\n' \"$line\"; done")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "[alpha]\n[beta]\n")
+  assert_eq(external_calls.length(), 0)
+  assert_true(result.trace.length() > 0)
+  let fs_bytes = shell.fs.read("/work/input") catch { _ => abort("missing embedded VFS file") }
+  assert_eq(@utf8.decode_lossy(fs_bytes), "alpha\nbeta\n")
+}
+
+test "embedded core returns structured budget termination" {
+  let shell = @exec.Shell::new({
+    virtual_fs: true,
+    allow_external: false,
+    max_commands: 8,
+    max_output_bytes: 1_024,
+    external_runner: @exec.no_external,
+  })
+  let result = shell.run_script("while true; do :; done")
+  assert_eq(result.status, 126)
+  assert_eq(result.termination_reason, "command")
+  assert_true(result.budgets.commands_run <= result.budgets.max_commands + 1)
+}

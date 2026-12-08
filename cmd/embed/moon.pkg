@@ -1,0 +1,7 @@
+import {
+  "MoonBitNine/moonshell/src/exec",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "executable")
