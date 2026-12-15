@@ -312,3 +312,20 @@ test "nested function output is not duplicated during replay" {
   assert_eq(output(result), "inner\n")
   assert_eq(replay_stdout(result), output(result))
 }
+
+test "function output is charged to the output budget exactly once" {
+  let shell = @exec.Shell::new({
+    virtual_fs: true,
+    allow_external: false,
+    max_commands: 100,
+    max_output_bytes: 4,
+    external_runner: @exec.no_external,
+  })
+  // The body prints exactly 4 bytes (the whole budget). The wrapper call must
+  // not charge those bytes a second time, otherwise the call would falsely
+  // terminate with status 125 even though only 4 bytes were produced.
+  let result = shell.run_script("f() { printf 1234; }; f")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "1234")
+  assert_eq(result.output_bytes, 4)
+}

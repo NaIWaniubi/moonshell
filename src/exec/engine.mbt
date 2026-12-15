@@ -754,15 +754,14 @@ fn Shell::exec_simple(self : Shell, command : @parser.SimpleCommand, stdin : Byt
     }
     None => ()
   }
-  let limited = self.limit_output(final_result)
   // A user function call is executed by `execute_words`, which runs the body
-  // through `exec_list` -> `exec_simple`; those inner command events already
-  // carry each body statement's stdout/stderr in the trace. Re-emitting the
-  // wrapper command's own output here duplicates it on replay. So for a
-  // function-call command we keep the event (kind "command", detail, status)
-  // but suppress its output deltas, guaranteeing the trace's output_delta sum
-  // equals the real result.stdout/stderr with no duplication and no loss.
+  // through `exec_list` -> `exec_simple`; those inner commands already charged
+  // the output budget and already carry their bytes in the trace. The outer
+  // wrapper must therefore neither charge the output budget again nor re-emit
+  // the body's stdout/stderr in its own trace event, otherwise function output
+  // is counted (and replayed) twice.
   let is_function_call = words.length() > 0 && self.funcs.contains(words[0])
+  let limited = if is_function_call { final_result } else { self.limit_output(final_result) }
   let stdout_delta = if !is_function_call && self.trace_stdout_visible { bytes_text(limited.stdout) } else { "" }
   let stderr_delta = if !is_function_call && self.trace_stderr_visible { bytes_text(limited.stderr) } else { "" }
   self.trace("command", words.join(" "), limited.status, node_path, stdout_delta, stderr_delta)
