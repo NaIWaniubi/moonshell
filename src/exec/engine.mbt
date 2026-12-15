@@ -755,8 +755,16 @@ fn Shell::exec_simple(self : Shell, command : @parser.SimpleCommand, stdin : Byt
     None => ()
   }
   let limited = self.limit_output(final_result)
-  let stdout_delta = if self.trace_stdout_visible { bytes_text(limited.stdout) } else { "" }
-  let stderr_delta = if self.trace_stderr_visible { bytes_text(limited.stderr) } else { "" }
+  // A user function call is executed by `execute_words`, which runs the body
+  // through `exec_list` -> `exec_simple`; those inner command events already
+  // carry each body statement's stdout/stderr in the trace. Re-emitting the
+  // wrapper command's own output here duplicates it on replay. So for a
+  // function-call command we keep the event (kind "command", detail, status)
+  // but suppress its output deltas, guaranteeing the trace's output_delta sum
+  // equals the real result.stdout/stderr with no duplication and no loss.
+  let is_function_call = words.length() > 0 && self.funcs.contains(words[0])
+  let stdout_delta = if !is_function_call && self.trace_stdout_visible { bytes_text(limited.stdout) } else { "" }
+  let stderr_delta = if !is_function_call && self.trace_stderr_visible { bytes_text(limited.stderr) } else { "" }
   self.trace("command", words.join(" "), limited.status, node_path, stdout_delta, stderr_delta)
   limited
 }
@@ -905,12 +913,29 @@ fn Shell::exec_command(self : Shell, command : @parser.Command, stdin : Bytes, n
       let mut result = CmdResult::{ status: 0, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
       self.loop_depth += 1
       for word in words {
+        // Charge the command budget before each iteration so a for-loop over
+        // many words cannot keep re-entering exec_simple past max_commands.
+        // Mirrors the While-loop guard: stop immediately with status 126 and
+        // termination_reason "command", without running any more body work.
+        if self.commands_run >= self.config.max_commands {
+          self.termination_reason = "command"
+          result = CmdResult::{ status: 126, stdout: result.stdout, stderr: result.stderr }
+          break
+        }
         self.set_var(clause.variable, word)
         result = merge_results(result, self.exec_list(clause.body, stdin, node_path))
         if self.output_exceeded { result = CmdResult::{ status: 125, stdout: result.stdout, stderr: result.stderr }; break }
         if self.break_requested { self.break_requested = false; break }
         if self.continue_requested { self.continue_requested = false; continue }
         if self.exit_requested { break }
+        // Post-body guard mirrors the While loop: if the body itself exhausted
+        // (or overshot) the command budget, stop the loop with status 126
+        // instead of entering another iteration.
+        if self.commands_run > self.config.max_commands {
+          self.termination_reason = "command"
+          result = CmdResult::{ status: 126, stdout: result.stdout, stderr: result.stderr }
+          break
+        }
       }
       self.loop_depth -= 1
       result

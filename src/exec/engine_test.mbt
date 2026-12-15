@@ -267,3 +267,48 @@ test "embedded core returns structured budget termination" {
   assert_eq(result.termination_reason, "command")
   assert_true(result.budgets.commands_run <= result.budgets.max_commands + 1)
 }
+
+fn replay_stdout(result : @exec.ExecResult) -> String {
+  let mut acc = ""
+  for event in result.trace {
+    acc = acc + event.stdout_delta
+  }
+  acc
+}
+
+test "for loop respects the command budget" {
+  let shell = @exec.Shell::new({
+    virtual_fs: true,
+    allow_external: false,
+    max_commands: 3,
+    max_output_bytes: 1_024,
+    external_runner: @exec.no_external,
+  })
+  // Six iterations but only a 3-command budget: the loop must stop the moment
+  // the budget is exhausted instead of re-entering exec_simple for every word.
+  let result = shell.run_script("for i in a b c d e f; do echo hi; done")
+  assert_eq(result.status, 126)
+  assert_eq(result.termination_reason, "command")
+  assert_true(result.commands_run <= result.budgets.max_commands + 1)
+}
+
+test "function output is not duplicated during replay" {
+  let shell = @exec.Shell::default()
+  // f prints "x"; the standalone echo prints "y". The trace's concatenated
+  // stdout_delta must equal the real stdout exactly — the function body's
+  // output appears once, not twice (regression for the replay bug).
+  let result = shell.run_script("f() { echo x; }; f; echo y")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "x\ny\n")
+  assert_eq(replay_stdout(result), output(result))
+}
+
+test "nested function output is not duplicated during replay" {
+  let shell = @exec.Shell::default()
+  // Outer g calls inner f; the echoed line must be present exactly once in the
+  // replay trace even with two wrapper function-call events on top of it.
+  let result = shell.run_script("f() { echo inner; }; g() { f; }; g")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "inner\n")
+  assert_eq(replay_stdout(result), output(result))
+}
