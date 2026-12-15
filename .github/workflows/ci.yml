@@ -32,11 +32,11 @@ jobs:
       - name: Locate native binary
         shell: bash
         run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            echo "MOONSHELL_BIN=_build/native/release/build/cmd/main/main.exe" >> "$GITHUB_ENV"
-          else
-            echo "MOONSHELL_BIN=_build/native/release/build/cmd/main/main" >> "$GITHUB_ENV"
+          bin=_build/native/release/build/cmd/main/main.exe
+          if [ ! -f "$bin" ]; then
+            bin=_build/native/release/build/cmd/main/main
           fi
+          echo "MOONSHELL_BIN=$bin" >> "$GITHUB_ENV"
       - run: bash web/build.sh
       - run: node test/web_node_check.mjs
       - name: External output budget smoke
