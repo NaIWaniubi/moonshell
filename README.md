@@ -146,6 +146,15 @@ submission   申报与验收证据
 - native 外部命令在 POSIX 通过 `/bin/sh -c` 执行；Windows 通过 `CreateProcessW` 直接执行命令行。复杂 Windows 元字符未做穷举测试。
 - WASM 不访问宿主文件系统、不启动进程，只使用内建与 VFS。
 
-## 许可证
+## 许可证与第三方声明
 
-Apache-2.0。`moonbitlang/x` 0.5.6 提供文件、环境与系统退出辅助。
+本项目以 Apache-2.0 授权，仓库根目录提供完整 `LICENSE`；归属与第三方声明见 `NOTICE` 与 `THIRD_PARTY_NOTICES.md`。
+
+`web/main.wasm`（以及由本仓库源码构建的 native 二进制）内嵌 `moonbitlang/core` 的运行时与标准库代码（Apache-2.0）。按 Apache-2.0 第 4(d) 条，随产物保留以下适用署名：
+
+> This product includes software developed at
+> International Digital Economy Academy (https://www.idea.edu.cn/).
+
+该署名同时出现在：仓库根 `NOTICE`、`THIRD_PARTY_NOTICES.md`（含上游 NOTICE 全文）、`web/NOTICE` 与 `web/LICENSE`（与 `web/main.wasm` 同目录分发）、`web/index.html` 页脚显示位置，以及 `web/main.wasm` 内嵌的 `moonbit.core.notice` WASM custom section。运行 `bash web/build.sh` 会自动重建、内嵌并执行 `python -I scripts/check_notice.py` 校验。
+
+`moonbitlang/x` 0.5.6（Apache-2.0）提供文件、环境与系统退出辅助。

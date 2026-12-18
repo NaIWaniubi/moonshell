@@ -242,3 +242,12 @@ node test/replay_contract.mjs
 - 本轮 `moon check --deny-warn` 通过，`moon test -j 1` 45/45 通过。
 - `moon run cmd/embed` 实际输出：status 0、stdout `[alpha]\n[beta]\n`、trace_events 11、commands_run 8、VFS 内容 `alpha\nbeta\n`、termination_reason 为空。
 - 本轮复验：native CLI 与 `cmd/embed` release 构建通过；WASM 200,118 字节；Node smoke 与 replay 6/6 通过；bash/dash 对拍 1000/1000、0 skipped；随机变异 1000 组、0 crash、0 timeout。
+
+## 2026-12-17 初审驳回整改：moonbitlang/core NOTICE 署名
+
+- 新增根 `NOTICE`：保留 Apache-2.0 第 4(d) 条适用署名 `This product includes software developed at International Digital Economy Academy (https://www.idea.edu.cn/).`，并说明 `web/main.wasm` / native 二进制内嵌 `moonbitlang/core` 的范围。
+- 新增 `THIRD_PARTY_NOTICES.md`：逐字收录上游 `moonbitlang/core` NOTICE 全文，并列出 `moonbitlang/x` 0.5.6（Apache-2.0）依赖摘要。
+- 在 `web/` 分发目录旁置 `web/LICENSE`、`web/NOTICE`、`web/THIRD_PARTY_NOTICES.md`，使 `web/main.wasm` 无论单独复制还是静态站点托管都随附声明。
+- `web/build.sh` 重建后通过 `scripts/embed_wasm_notice.py` 向 `web/main.wasm` 追加 `moonbit.core.notice` WASM custom section（内嵌 NOTICE 全文与 IDEA 署名），并以 `scripts/check_notice.py` 校验根目录、网页目录与 wasm 产物一致。
+- `web/index.html` 页脚显示署名并链接 `./LICENSE`、`./NOTICE`、`./THIRD_PARTY_NOTICES.md`；`README.md`、`PROPOSAL.md` 同步更新许可证与第三方声明章节；CI 上传 artifact 包含声明文件并执行 notice 校验步骤。
+- 复验（基于最新 `main` 4e1395f，含 WASI 宿主胶水与 exec 修复）：`bash web/build.sh` 生成 `web/main.wasm` 203,835 字节（含内嵌 NOTICE）；`python -I scripts/check_notice.py` 通过；`node test/web_node_check.mjs` 通过；`node test/replay_contract.mjs` 6/6 通过；`moon test -j 1` 49/49 通过。

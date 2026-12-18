@@ -38,6 +38,9 @@ jobs:
           fi
           echo "MOONSHELL_BIN=$bin" >> "$GITHUB_ENV"
       - run: bash web/build.sh
+      - name: Verify NOTICE / third-party attribution
+        shell: bash
+        run: python -I scripts/check_notice.py
       - run: node test/web_node_check.mjs
       - name: External output budget smoke
         shell: bash
@@ -59,6 +62,11 @@ jobs:
           path: |
             _build/native/release/build/cmd/main/main*
             web/main.wasm
+            web/LICENSE
+            web/NOTICE
+            web/THIRD_PARTY_NOTICES.md
+            NOTICE
+            THIRD_PARTY_NOTICES.md
             submission/evidence/crosscheck.json
             submission/evidence/fuzz.json
             submission/evidence/bench.json

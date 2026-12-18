@@ -38,6 +38,8 @@ MoonShell 用纯 MoonBit 实现词法/AST、参数与命令替换、算术、glo
 
 v1 不是完整 POSIX 认证实现，不支持交互式作业控制、异步后台进程、信号、`ulimit`、数组、`[[ ]]`、进程替换。native 外部命令受平台 shell 规则约束；WASM 明确禁用进程与宿主文件系统。所有未支持项均在 README、`docs/CONFORMANCE.md` 与 EVIDENCE 中列明。
 
-## 开源许可
+## 开源许可与第三方声明
 
-Apache-2.0，仓库根目录提供 `LICENSE`。
+本项目以 Apache-2.0 授权，仓库根目录提供完整 `LICENSE`，归属与第三方声明见 `NOTICE` 与 `THIRD_PARTY_NOTICES.md`。
+
+`web/main.wasm` 与 native 构建内嵌 `moonbitlang/core` 运行时与标准库代码（Apache-2.0）。按 Apache-2.0 第 4(d) 条随产物保留适用署名：**This product includes software developed at International Digital Economy Academy (https://www.idea.edu.cn/).** 该署名出现在根 `NOTICE`、`THIRD_PARTY_NOTICES.md`（含上游 NOTICE 全文）、与 `web/main.wasm` 同目录的 `web/NOTICE` / `web/LICENSE`、页面 `web/index.html` 页脚，以及 `web/main.wasm` 内嵌的 `moonbit.core.notice` custom section 中；`web/build.sh` 重建时自动内嵌并由 `scripts/check_notice.py` 校验。CLI 依赖 `moonbitlang/x` 0.5.6（Apache-2.0）。

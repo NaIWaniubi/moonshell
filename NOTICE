@@ -1,0 +1,64 @@
+MoonShell
+Copyright 2026 Chen Yongrun (NaIWaniubi)
+
+This product is licensed under the Apache License, Version 2.0 (the
+"License"). You may not use this product except in compliance with the
+License. A copy of the License is distributed alongside this product in
+the file named LICENSE and is also available at:
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+===============================================================================
+Third-party attributions
+===============================================================================
+
+This product bundles portions of the MoonBit standard library,
+moonbitlang/core, which is licensed under the Apache License, Version 2.0.
+
+The compiled WebAssembly distribution web/main.wasm (and every native binary
+built from this repository's MoonBit sources) embeds moonbitlang/core runtime
+and standard library code (for example String, StringBuilder, Array, Map and
+the MoonBit runtime support functions linked by the MoonBit compiler). These
+portions of moonbitlang/core are redistributed here as part of the compiled
+artifact under their upstream Apache-2.0 license.
+
+Upstream project: moonbitlang/core
+    Source:    https://github.com/moonbitlang/core
+    License:   Apache License, Version 2.0
+    LICENSE:   https://github.com/moonbitlang/core/blob/main/LICENSE
+    NOTICE:    https://github.com/moonbitlang/core/blob/main/NOTICE
+
+As required by Section 4(d) of the Apache License, Version 2.0, the applicable
+attribution notice carried by moonbitlang/core is retained verbatim below:
+
+    This product includes software developed at
+    International Digital Economy Academy (https://www.idea.edu.cn/).
+
+A complete copy of the upstream moonbitlang/core NOTICE, including the notices
+for the parts of the full distribution that are not linked into this product,
+is reproduced verbatim in THIRD_PARTY_NOTICES.md (also copied next to
+web/main.wasm as web/THIRD_PARTY_NOTICES.md).
+
+The project also depends on moonbitlang/x 0.5.6 (Apache License, Version 2.0),
+which provides file, environment and process-exit helpers. Its upstream
+license text is available at https://github.com/moonbitlang/x/blob/main/LICENSE.
+See THIRD_PARTY_NOTICES.md for the dependency summary.
+
+The attribution above is also embedded in the web/main.wasm custom section
+"moonbit.core.notice" so that the compiled artifact carries the notice when it
+is copied or served on its own.
+
+===============================================================================
+Note on this NOTICE
+===============================================================================
+
+This NOTICE is a legal notice, not a license. The terms of the license, and
+the rights and limitations it grants, are set out in the LICENSE file
+distributed with this product. The attributions above are provided for
+informational purposes only and do not modify the License.
