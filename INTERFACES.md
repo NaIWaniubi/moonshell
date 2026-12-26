@@ -108,7 +108,7 @@ pub(all) struct TraceEvent {
 ```
 
 - 管道按字节流连接；每个管道阶段在隔离的 Shell 环境中执行。
-- subshell、后台命令与命令替换隔离变量、位置参数、函数与 cwd；虚拟文件系统共享。
+- subshell、后台作业与命令替换隔离变量、位置参数、函数、cwd 与 trap；虚拟文件系统与 trace 共享。后台作业在 `&` 时捕获状态快照，`wait`/顶层结束时协作完成，`$!` 暴露合成 pid。
 - 命令预算、输出预算、函数递归预算均可配置；超限返回 125/126。外部 runner 额外接收剩余输出字节数，native C 层监控文件大小并在 3 秒超时后终止子进程。
 - 命令替换捕获 stdout 并去除尾部换行。
 - trace 保留旧 `kind/detail/status`，并追加单调 `sequence`、命令序号、阶段、AST `node_id`、stdout/stderr 增量、VFS 差异、预算快照与终止原因。
@@ -127,7 +127,7 @@ pub fn builtin_names() -> Array[String]
 
 注册表包含 45 个可移植名字：`: true false echo printf cat ls mkdir rmdir rm touch pwd cd export unset readonly set shift read eval source . exit return break continue test [ type command builtin alias unalias umask times trap wait jobs ulimit hash kill local getopts exec`。
 
-`if/for/while/case` 由解析器作为关键字处理，不占用内建名字。`times/trap/ulimit/kill` 在可移植核心中明确返回“不支持”，不会伪造成功；`wait/jobs` 在非交互同步模型中返回空结果。
+`if/for/while/case` 由解析器作为关键字处理，不占用内建名字。`trap`（含 EXIT trap、忽略、重置、列表）、`wait`、`jobs` 与 `kill` 在可移植核心中实现确定性作业与信号模型；`times`/`ulimit` 明确返回平台限制错误，不伪造成功。
 
 ## 虚拟 FS（`@vfs`）
 
@@ -236,10 +236,10 @@ WASM 只能使用内建与虚拟文件系统，外部进程和宿主文件系统
 
 ## 明确边界
 
-- 不支持交互式作业控制、异步后台进程、管道左端变量回写、完整 bash 扩展、数组、`[[ ]]`、进程替换。
-- 不支持信号处理、`ulimit`、真实 CPU 时间统计；相应内建明确报错或返回非交互空结果。
-- native 外部命令依赖平台系统 shell；Windows 使用 `cmd.exe` 语义，POSIX 使用 `/bin/sh` 语义。
-- 当前 v1 不是完整 POSIX conformance 实现；验收以 bash/dash 对拍、黄金测试与明确白名单为准。
+- 目标标准为 POSIX.1-2017 Shell Command Language（IEEE Std 1003.1-2017）；异步后台列表（`&`、`$!`、`wait`、`jobs`、`kill`）与信号 `trap`（含 EXIT trap）已在核心实现。
+- 嵌入式核心不提供交互式 TTY 作业控制；`ulimit` 与真实 CPU 时间统计受平台限制并显式报错；数组、`[[ ]]`、进程替换属于 Bash 扩展；管道左端变量不回写父 Shell（POSIX 语义）。
+- native 外部命令依赖平台系统 shell；Windows 使用 `cmd.exe` 语义，POSIX 使用 `/bin/sh` 语义，复杂元字符未做穷举测试。
+- WASM 只能使用内建与虚拟文件系统；实现定义行为（协作式作业完成顺序、合成 pid）见 `docs/CONFORMANCE.md`；验收以 64 个单元/黄金测试、bash/dash 对拍与信号/作业专项回归为准。
 
 ## 嵌入式核心
 

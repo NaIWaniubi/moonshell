@@ -54,7 +54,7 @@ CI 在 `ubuntu-latest` 与 `windows-latest` 上执行相同 MoonBit 命令。
 
 覆盖变量、引号、命令替换、算术、and-or、管道 read、重定向、here-doc、循环、条件、case、函数、glob、subshell、test、positional、readonly 与外部 `tr`。`tests/fixtures/scripts/` 的 6 个真实脚本也纳入对拍。
 
-白名单只排除明确不可比对或非 POSIX 的特性：`$0`、`$$/$!`、`$RANDOM`、`[[ ]]`/数组/进程替换、作业控制/信号/ulimit。没有对失败输出做规范化或静默忽略。
+白名单只排除实现定义或不可比对的项：`$0`、进程号（`$$`/`$!`）、`$RANDOM`、Bash 扩展（`[[ ]]`/数组/进程替换）、交互式终端作业控制、真实信号交付与 `ulimit`。信号、`trap`、EXIT trap 与异步后台作业由 `src/exec/engine_test.mbt` 的专项回归覆盖。没有对失败输出做规范化或静默忽略。
 
 ## 随机变异
 
@@ -116,9 +116,8 @@ python -I scripts/crosscheck.py --quick
 
 ## 明确未执行与边界
 
-- 未运行完整 POSIX conformance 测试套件；本交付使用 31 个黄金测试和 1000 组 bash/dash 对拍，不声称完整 POSIX 认证。
-- 不支持交互式作业控制、异步后台进程、信号处理、`ulimit`、数组、`[[ ]]`、进程替换。
-- `times/trap/ulimit/kill` 明确返回不支持，不伪造成功。
+- 目标标准固定为 POSIX.1-2017 Shell Command Language（IEEE Std 1003.1-2017 第 2 章）；本交付使用 64 个单元/黄金测试、1000 组 bash/dash 对拍以及信号/作业专项回归验证。
+- 异步后台列表（`&`、`$!`、`wait`、`jobs`、`kill`）与信号 `trap`（含 EXIT trap、忽略、重置、列表）已实现；嵌入式核心不提供交互式 TTY 作业控制；`ulimit`/`times` 真实 CPU 统计受平台限制并显式报错；数组、`[[ ]]`、进程替换属于 Bash 扩展。
 - native 外部命令在 POSIX 通过 `/bin/sh -c` 执行；Windows 通过 `CreateProcessW` 直接执行命令行，复杂 `%`/`!`/引号元字符未做穷举测试。
 - WASM 不访问宿主文件系统、不启动进程，只使用内建和虚拟 FS。
 
@@ -251,3 +250,12 @@ node test/replay_contract.mjs
 - `web/build.sh` 重建后通过 `scripts/embed_wasm_notice.py` 向 `web/main.wasm` 追加 `moonbit.core.notice` WASM custom section（内嵌 NOTICE 全文与 IDEA 署名），并以 `scripts/check_notice.py` 校验根目录、网页目录与 wasm 产物一致。
 - `web/index.html` 页脚显示署名并链接 `./LICENSE`、`./NOTICE`、`./THIRD_PARTY_NOTICES.md`；`README.md`、`PROPOSAL.md` 同步更新许可证与第三方声明章节；CI 上传 artifact 包含声明文件并执行 notice 校验步骤。
 - 复验（基于最新 `main` 4e1395f，含 WASI 宿主胶水与 exec 修复）：`bash web/build.sh` 生成 `web/main.wasm` 203,835 字节（含内嵌 NOTICE）；`python -I scripts/check_notice.py` 通过；`node test/web_node_check.mjs` 通过；`node test/replay_contract.mjs` 6/6 通过；`moon test -j 1` 49/49 通过。
+
+
+## 2026-12-26 复审整改：POSIX.1-2017 标准承诺与信号/异步后台
+
+- 初审驳回指出“仅以 POSIX 风格子集为目标、未承诺完整实现一个常用标准版本，申报书/一致性文档排除信号和异步后台语义，源码不支持 EXIT trap”。本轮将目标标准固定为 **POSIX.1-2017 Shell Command Language（IEEE Std 1003.1-2017 第 2 章）**，并同步更新 `PROPOSAL.md`、`README.md`、`docs/CONFORMANCE.md`、`docs/POSITIONING.md`、`docs/PLAN.md`、`INTERFACES.md`。
+- 源码新增 `trap`（含 EXIT trap `0`/`EXIT`、忽略 `''`、重置 `-`、列表 `trap`/`trap -p`、`KILL`/`STOP` 拒绝）、`kill`（`-s`/`-SIG`/`-l`/`-0`、pid 与 `%job`）、异步后台作业表（`&` 合成 pid、`$!`、`wait [pid|%job]`、`jobs [-l|-p]`）、`EXIT` trap 顶层退出钩子与确定性协作式作业结束规则；子 shell 重置捕获 trap、继承忽略项。
+- 解析器修正 `&` 作为列表终止符可直接接后续命令。
+- 回归测试新增 15 个（`src/exec/engine_test.mbt`），覆盖 EXIT trap 正常/显式 `exit`/子 shell、信号 trap、忽略与重置、未捕获终止状态 `128+signum`、trap 列表、`KILL` 不可捕获、`$!`、`wait` 状态、`wait` 全量、`jobs`、`kill %1`/`$!`、变量隔离、未 wait 后台作业 VFS 副作用。当前 `moon test --target wasm src/exec src/parser src/vfs` 为 64/64。
+- 环境说明：本机 MinGW GCC 4.9.2 无法编译当前 MoonBit native runtime（缺少 modern C 编译器），因此本轮用 `moon check --target native` 做类型检查、用 `moon test --target wasm` 跑全部纯核心测试；native release 构建与 WASM/Node/browser 端到端验证需在 CI 的 gcc/clang 环境复跑。

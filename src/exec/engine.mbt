@@ -53,6 +53,34 @@ pub(all) struct CmdResult {
 
 pub type CommandList = Array[@parser.Command]
 
+/// A background job. The portable core is single-threaded, so a job carries the
+/// shell state snapshot taken when `&` ran; it executes cooperatively when
+/// `wait` asks for it (or when the top-level script finishes), and `kill` can
+/// terminate it before that.
+pub(all) struct Job {
+  pid : Int
+  job_id : Int
+  command : @parser.Command
+  command_text : String
+  stdin : Bytes
+  node_path : String
+  state : String
+  status : Int
+  vars : @hashmap.HashMap[String, String]
+  funcs : @hashmap.HashMap[String, CommandList]
+  func_paths : @hashmap.HashMap[String, String]
+  aliases : @hashmap.HashMap[String, String]
+  readonly_vars : @hashmap.HashMap[String, Bool]
+  cwd : String
+  positional : Array[String]
+  umask : String
+  trace_stage : String
+  trace_stdout_visible : Bool
+  trace_stderr_visible : Bool
+  last_status : Int
+  ignored_traps : @hashmap.HashMap[String, String]
+} derive(Debug)
+
 pub(all) struct Shell {
   config : ShellConfig
   mut vars : @hashmap.HashMap[String, String]
@@ -83,6 +111,14 @@ pub(all) struct Shell {
   mut trace_stdout_visible : Bool
   mut trace_stderr_visible : Bool
   mut base_fs_revision : Int
+  mut traps : @hashmap.HashMap[String, String]
+  mut jobs : Array[Job]
+  mut last_bg_pid : Int
+  mut next_pid : Int
+  mut next_job_id : Int
+  mut pending_signals : Array[String]
+  mut in_trap : Bool
+  mut exit_trap_started : Bool
 } derive(Debug)
 
 pub fn no_external(_name : String, _args : Array[String], _stdin : Bytes, _max_bytes : Int) -> (Int, Bytes, Bytes) {
@@ -126,6 +162,14 @@ pub fn Shell::new(config : ShellConfig) -> Shell {
     trace_stdout_visible: true,
     trace_stderr_visible: true,
     base_fs_revision: fs.revision(),
+    traps: @hashmap.HashMap([]),
+    jobs: [],
+    last_bg_pid: 0,
+    next_pid: 2,
+    next_job_id: 1,
+    pending_signals: [],
+    in_trap: false,
+    exit_trap_started: false,
   }
 }
 
@@ -156,6 +200,17 @@ fn Shell::fork(self : Shell) -> Shell {
   child.trace_stdout_visible = self.trace_stdout_visible
   child.trace_stderr_visible = self.trace_stderr_visible
   child.base_fs_revision = self.base_fs_revision
+  // POSIX: a subshell resets caught traps to their default actions and keeps
+  // only ignored dispositions; job control state and pending signals belong to
+  // the shell that created them.
+  let kept_traps : @hashmap.HashMap[String, String] = @hashmap.HashMap([])
+  self.traps.each(fn(key, value) { if value == "" { kept_traps.set(key, value) } })
+  child.traps = kept_traps
+  child.jobs = []
+  child.pending_signals = []
+  child.last_bg_pid = 0
+  child.in_trap = false
+  child.exit_trap_started = false
   child
 }
 
@@ -234,6 +289,7 @@ fn Shell::get_var(self : Shell, name : String) -> String {
     "#" => self.positional.length().to_string()
     "0" => "moonshell"
     "$" => "1"
+    "!" => if self.last_bg_pid == 0 { "" } else { self.last_bg_pid.to_string() }
     "@" | "*" => self.positional.join(" ")
     _ => match self.positional_var(name) {
       Some(value) => value
@@ -845,6 +901,15 @@ fn Shell::exec_list(self : Shell, commands : Array[@parser.Command], stdin : Byt
     stderr_parts.push(result.stderr)
     self.last_status = status
     if self.output_exceeded { status = 125; self.last_status = 125; break }
+    if self.pending_signals.length() > 0 && !self.in_trap {
+      let signal_result = self.deliver_pending_signals()
+      stdout_parts.push(signal_result.stdout)
+      stderr_parts.push(signal_result.stderr)
+      if self.exit_requested {
+        status = self.last_status
+        break
+      }
+    }
     if self.exit_requested || self.return_requested { break }
   }
   CmdResult::{ status, stdout: bytes_concat(stdout_parts), stderr: bytes_concat(stderr_parts) }
@@ -873,12 +938,49 @@ fn Shell::exec_command(self : Shell, command : @parser.Command, stdin : Bytes, n
       result
     }
     @parser.Command::Background(inner) => {
+      // Start an asynchronous list. It gets its own pid, `$!` names it, and its
+      // exit status is queued for `wait`; the status of the list itself is 0.
+      let pid = self.next_pid
+      self.next_pid += 1
+      let job_id = self.next_job_id
+      self.next_job_id += 1
       let child = self.fork()
-      child.set_input(stdin)
       child.trace_stage = self.trace_stage + "/background"
-      let result = child.exec_command(inner, stdin, node_path + ".0")
-      self.absorb(child)
-      result
+      let text = command_label(inner)
+      let job = Job::{
+        pid,
+        job_id,
+        command: inner,
+        command_text: text,
+        stdin,
+        node_path: node_path + ".0",
+        state: "Running",
+        status: 0,
+        vars: child.vars,
+        funcs: child.funcs,
+        func_paths: child.func_paths,
+        aliases: child.aliases,
+        readonly_vars: child.readonly_vars,
+        cwd: child.cwd,
+        positional: child.positional.copy(),
+        umask: child.umask,
+        trace_stage: child.trace_stage,
+        trace_stdout_visible: child.trace_stdout_visible,
+        trace_stderr_visible: child.trace_stderr_visible,
+        last_status: child.last_status,
+        ignored_traps: child.traps,
+      }
+      self.jobs.push(job)
+      self.last_bg_pid = pid
+      self.trace(
+        "background",
+        "started [" + job_id.to_string() + "] pid " + pid.to_string() + ": " + text,
+        0,
+        node_path,
+        "",
+        "",
+      )
+      CmdResult::{ status: 0, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
     }
     @parser.Command::Not(inner) => {
       let result = self.exec_command(inner, stdin, node_path + ".0")
@@ -989,20 +1091,366 @@ fn Shell::exec_command(self : Shell, command : @parser.Command, stdin : Bytes, n
   }
 }
 
+///|
+/// Canonical POSIX signal tables used by `trap` and `kill`.
+fn signal_table() -> Array[(String, Int)] {
+  [
+    ("EXIT", 0), ("HUP", 1), ("INT", 2), ("QUIT", 3), ("ILL", 4), ("TRAP", 5),
+    ("ABRT", 6), ("BUS", 7), ("FPE", 8), ("KILL", 9), ("USR1", 10), ("SEGV", 11),
+    ("USR2", 12), ("PIPE", 13), ("ALRM", 14), ("TERM", 15), ("STKFLT", 16),
+    ("CHLD", 17), ("CONT", 18), ("STOP", 19), ("TSTP", 20), ("TTIN", 21),
+    ("TTOU", 22), ("URG", 23), ("XCPU", 24), ("XFSZ", 25), ("VTALRM", 26),
+    ("PROF", 27), ("WINCH", 28), ("IO", 29), ("PWR", 30), ("SYS", 31),
+  ]
+}
+
+fn signal_number(name : String) -> Int? {
+  for entry in signal_table() {
+    if entry.0 == name { return Some(entry.1) }
+  }
+  None
+}
+
+fn signal_name(num : Int) -> String? {
+  for entry in signal_table() {
+    if entry.1 == num { return Some(entry.0) }
+  }
+  None
+}
+
+fn uppercase_ascii(text : String) -> String {
+  let out = StringBuilder::StringBuilder()
+  for c in text.to_array() {
+    let v = c.to_int()
+    if v >= 97 && v <= 122 {
+      out.write_char((v - 32).to_char().unwrap())
+    } else {
+      out.write_char(c)
+    }
+  }
+  out.to_string()
+}
+
+fn canonical_signal(spec : String) -> String? {
+  let raw = uppercase_ascii(spec)
+  let name = if raw.length() > 3 && raw.has_prefix("SIG") {
+    raw[3:].to_owned()
+  } else {
+    raw
+  }
+  if name == "0" || name == "EXIT" { return Some("EXIT") }
+  match signal_number(name) {
+    Some(_) => Some(name)
+    None => None
+  }
+}
+
+fn default_signal_terminates(name : String) -> Bool {
+  match name {
+    "CHLD" | "CONT" | "URG" | "WINCH" | "STOP" | "TSTP" | "TTIN" | "TTOU" => false
+    "KILL" | "HUP" | "INT" | "QUIT" | "ILL" | "TRAP" | "ABRT" | "BUS" | "FPE" |
+    "USR1" | "SEGV" | "USR2" | "PIPE" | "ALRM" | "TERM" | "XCPU" | "XFSZ" |
+    "VTALRM" | "PROF" | "IO" | "PWR" | "SYS" => true
+    _ => false
+  }
+}
+
+///|
+/// A short source-like label for a command, used by `jobs`.
+fn command_label(command : @parser.Command) -> String {
+  match command {
+    @parser.Command::Simple(simple) => {
+      let parts : Array[String] = []
+      for assignment in simple.assignments {
+        parts.push(assignment.name + "=" + word_label(assignment.value))
+      }
+      for word in simple.words { parts.push(word_label(word)) }
+      for redirection in simple.redirections {
+        parts.push(redir_label(redirection))
+      }
+      parts.join(" ")
+    }
+    @parser.Command::Pipeline(commands) =>
+      commands.map(fn(inner) { command_label(inner) }).join(" | ")
+    @parser.Command::AndOr(items) => {
+      let out = StringBuilder::StringBuilder()
+      let mut first = true
+      for item in items {
+        if !first {
+          if item.0 { out.write_string(" && ") } else { out.write_string(" || ") }
+        }
+        out.write_string(command_label(item.1))
+        first = false
+      }
+      out.to_string()
+    }
+    @parser.Command::Background(inner) => command_label(inner) + " &"
+    @parser.Command::Not(inner) => "! " + command_label(inner)
+    @parser.Command::Subshell(commands) =>
+      "( " + commands.map(fn(inner) { command_label(inner) }).join("; ") + " )"
+    @parser.Command::Group(commands) =>
+      "{ " + commands.map(fn(inner) { command_label(inner) }).join("; ") + "; }"
+    @parser.Command::If(_) => "if ... fi"
+    @parser.Command::For(clause) => "for " + clause.variable + " ... done"
+    @parser.Command::While(_) => "while ... done"
+    @parser.Command::Case(_) => "case ... esac"
+    @parser.Command::Function(name, _) => name + "()"
+  }
+}
+
+fn job_with_status(job : Job, state : String, status : Int) -> Job {
+  Job::{
+    pid: job.pid,
+    job_id: job.job_id,
+    command: job.command,
+    command_text: job.command_text,
+    stdin: job.stdin,
+    node_path: job.node_path,
+    state,
+    status,
+    vars: job.vars,
+    funcs: job.funcs,
+    func_paths: job.func_paths,
+    aliases: job.aliases,
+    readonly_vars: job.readonly_vars,
+    cwd: job.cwd,
+    positional: job.positional,
+    umask: job.umask,
+    trace_stage: job.trace_stage,
+    trace_stdout_visible: job.trace_stdout_visible,
+    trace_stderr_visible: job.trace_stderr_visible,
+    last_status: job.last_status,
+    ignored_traps: job.ignored_traps,
+  }
+}
+
+///|
+/// Resolve a pid or %job-id/spec to an index in the job table.
+fn Shell::find_job_index(self : Shell, target : String) -> Int? {
+  if target.has_prefix("%") {
+    let spec = target[1:].to_owned()
+    if spec == "" || spec == "%" || spec == "+" {
+      if self.jobs.length() == 0 { return None }
+      return Some(self.jobs.length() - 1)
+    }
+    if spec == "-" {
+      if self.jobs.length() < 2 { return None }
+      return Some(self.jobs.length() - 2)
+    }
+    let wanted = @string.parse_int(spec) catch { _ => -1 }
+    let mut i = 0
+    while i < self.jobs.length() {
+      if self.jobs[i].job_id == wanted { return Some(i) }
+      i += 1
+    }
+    None
+  } else {
+    let pid = @string.parse_int(target) catch { _ => -1 }
+    let mut i = 0
+    while i < self.jobs.length() {
+      if self.jobs[i].pid == pid { return Some(i) }
+      i += 1
+    }
+    None
+  }
+}
+
+fn Shell::remove_job_at(self : Shell, index : Int) -> Unit {
+  let rest : Array[Job] = []
+  let mut i = 0
+  while i < self.jobs.length() {
+    if i != index { rest.push(self.jobs[i]) }
+    i += 1
+  }
+  self.jobs = rest
+}
+
+///|
+/// Run one job in its captured subshell environment. The job shares the VFS
+/// and trace with the parent shell; its own variables, cwd and traps remain
+/// isolated, exactly like a background subshell.
+fn Shell::run_job_at(self : Shell, index : Int) -> CmdResult {
+  if index < 0 || index >= self.jobs.length() {
+    return CmdResult::{ status: 127, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+  }
+  let job = self.jobs[index]
+  if job.state == "Done" {
+    return CmdResult::{ status: job.status, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+  }
+  let child = Shell::new(self.config)
+  child.vars = job.vars.copy()
+  child.funcs = job.funcs.copy()
+  child.func_paths = job.func_paths.copy()
+  child.aliases = job.aliases.copy()
+  child.readonly_vars = job.readonly_vars.copy()
+  child.fs = self.fs
+  child.cwd = job.cwd
+  child.positional = job.positional.copy()
+  child.last_status = job.last_status
+  child.commands_run = self.commands_run
+  child.output_bytes = self.output_bytes
+  child.output_exceeded = self.output_exceeded
+  child.trace = self.trace
+  child.umask = job.umask
+  child.trace_stage = job.trace_stage
+  child.trace_stdout_visible = job.trace_stdout_visible
+  child.trace_stderr_visible = job.trace_stderr_visible
+  child.traps = job.ignored_traps.copy()
+  child.base_fs_revision = self.base_fs_revision
+  child.set_input(job.stdin)
+  let result = child.exec_command(job.command, job.stdin, job.node_path)
+  self.commands_run = child.commands_run
+  self.output_bytes = child.output_bytes
+  self.output_exceeded = child.output_exceeded
+  if child.termination_reason != "" { self.termination_reason = child.termination_reason }
+  self.jobs[index] = job_with_status(job, "Done", result.status)
+  result
+}
+
+///|
+/// Deliver signals queued by `kill` to the current shell. Trapped signals run
+/// their trap action in the current environment; ignored signals do nothing;
+/// default-terminating signals end the script with `128 + signum`.
+fn Shell::deliver_pending_signals(self : Shell) -> CmdResult {
+  let out_parts : Array[Bytes] = []
+  let err_parts : Array[Bytes] = []
+  let mut status = 0
+  if self.in_trap {
+    return CmdResult::{ status, stdout: bytes_concat(out_parts), stderr: bytes_concat(err_parts) }
+  }
+  let pending = self.pending_signals
+  self.pending_signals = []
+  for sig in pending {
+    let num = match signal_number(sig) { Some(value) => value; None => 0 }
+    match self.traps.get(sig) {
+      Some(action) => {
+        if action != "" {
+          let mut parse_error = ""
+          let commands = @parser.parse_program(action) catch { error => {
+            parse_error = error.to_string()
+            []
+          } }
+          if parse_error != "" {
+            err_parts.push(@utf8.encode("trap: " + parse_error + "\n"))
+            status = 2
+          } else {
+            self.in_trap = true
+            let saved_status = self.last_status
+            let res = self.exec_list(commands, Bytes::from_array([]), "trap:" + sig)
+            self.in_trap = false
+            out_parts.push(res.stdout)
+            err_parts.push(res.stderr)
+            status = res.status
+            let trap_called_exit = self.exit_requested
+            if !trap_called_exit {
+              self.last_status = saved_status
+            } else {
+              break
+            }
+          }
+        }
+      }
+      None => {
+        if default_signal_terminates(sig) {
+          self.exit_requested = true
+          self.last_status = 128 + num
+          status = 128 + num
+          break
+        }
+      }
+    }
+  }
+  CmdResult::{ status, stdout: bytes_concat(out_parts), stderr: bytes_concat(err_parts) }
+}
+
+///|
+/// Run the EXIT trap (if any) once. The exit status seen by the caller is the
+/// one before the trap unless the trap itself calls `exit`.
+fn Shell::run_exit_trap(self : Shell) -> CmdResult {
+  if self.exit_trap_started {
+    return CmdResult::{ status: 0, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+  }
+  self.exit_trap_started = true
+  match self.traps.get("EXIT") {
+    Some(action) => {
+      if action == "" {
+        return CmdResult::{ status: 0, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+      }
+      let mut parse_error = ""
+      let commands = @parser.parse_program(action) catch { error => {
+        parse_error = error.to_string()
+        []
+      } }
+      if parse_error != "" {
+        return CmdResult::{ status: 2, stdout: Bytes::from_array([]), stderr: @utf8.encode("trap: " + parse_error + "\n") }
+      }
+      let saved_status = self.last_status
+      let saved_exit = self.exit_requested
+      self.exit_requested = false
+      self.return_requested = false
+      self.in_trap = true
+      let result = self.exec_list(commands, Bytes::from_array([]), "trap:EXIT")
+      self.in_trap = false
+      let trap_called_exit = self.exit_requested
+      self.exit_requested = saved_exit || trap_called_exit
+      if !trap_called_exit {
+        self.last_status = saved_status
+      }
+      result
+    }
+    None => CmdResult::{ status: 0, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+  }
+}
+
+///|
+/// Complete every remaining background job, in start order, before top-level
+/// termination. This is the deterministic completion rule of the portable core.
+fn Shell::reap_background_jobs(self : Shell) -> CmdResult {
+  let out_parts : Array[Bytes] = []
+  let err_parts : Array[Bytes] = []
+  let mut i = 0
+  while i < self.jobs.length() {
+    if self.jobs[i].state == "Running" {
+      let res = self.run_job_at(i)
+      out_parts.push(res.stdout)
+      err_parts.push(res.stderr)
+    }
+    i += 1
+  }
+  self.jobs = []
+  CmdResult::{ status: 0, stdout: bytes_concat(out_parts), stderr: bytes_concat(err_parts) }
+}
+
 fn Shell::run_inner(self : Shell, commands : Array[@parser.Command], reset : Bool) -> ExecResult {
   self.set_input(Bytes::from_array([]))
   if reset {
     self.base_fs_revision = self.fs.revision()
     self.termination_reason = ""
     self.output_exceeded = false
+    self.exit_trap_started = false
   }
   let started = @bench.monotonic_clock_start()
   let result = self.exec_list(commands, Bytes::from_array([]), "")
+  let stdout_parts : Array[Bytes] = [result.stdout]
+  let stderr_parts : Array[Bytes] = [result.stderr]
+  let mut status = result.status
+  if reset {
+    // A deterministic core finishes background jobs cooperatively before the
+    // shell terminates, so un-waited jobs still complete their VFS effects and
+    // produce their output in job start order.
+    let reaped = self.reap_background_jobs()
+    stdout_parts.push(reaped.stdout)
+    stderr_parts.push(reaped.stderr)
+    let trap_result = self.run_exit_trap()
+    stdout_parts.push(trap_result.stdout)
+    stderr_parts.push(trap_result.stderr)
+    if self.exit_requested { status = self.last_status }
+  }
   let elapsed = @bench.monotonic_clock_end(started)
   ExecResult::{
-    status: result.status,
-    stdout: result.stdout,
-    stderr: result.stderr,
+    status,
+    stdout: bytes_concat(stdout_parts),
+    stderr: bytes_concat(stderr_parts),
     trace: self.trace,
     elapsed_us: elapsed,
     commands_run: self.commands_run,

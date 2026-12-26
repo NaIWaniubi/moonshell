@@ -329,3 +329,99 @@ test "function output is charged to the output budget exactly once" {
   assert_eq(output(result), "1234")
   assert_eq(result.output_bytes, 4)
 }
+
+test "EXIT trap runs at normal termination after the script output" {
+  let result = @exec.Shell::default().run_script("trap 'echo bye' EXIT; echo body")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "body\nbye\n")
+}
+
+test "EXIT trap runs on explicit exit and preserves the exit status" {
+  let result = @exec.Shell::default().run_script("trap 'echo bye' EXIT; exit 3")
+  assert_eq(result.status, 3)
+  assert_eq(output(result), "bye\n")
+}
+
+test "a signal trap runs its handler and the script continues" {
+  let result = @exec.Shell::default().run_script("trap 'echo caught' USR1; kill -USR1 $$; echo after")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "caught\nafter\n")
+}
+
+test "an ignored signal leaves the shell running and trap - resets it" {
+  let result = @exec.Shell::default().run_script("trap '' INT; kill -INT $$; echo alive; trap - INT; kill -INT $$; echo unreachable")
+  assert_eq(result.status, 130)
+  assert_eq(output(result), "alive\n")
+}
+
+test "an untrapped fatal signal terminates with 128 plus the signal number" {
+  let result = @exec.Shell::default().run_script("kill -TERM $$; echo unreachable")
+  assert_eq(result.status, 143)
+  assert_eq(output(result), "")
+}
+
+test "trap lists registered handlers and canonicalizes signal names" {
+  let result = @exec.Shell::default().run_script("trap 'echo hi' SIGINT EXIT; trap")
+  assert_eq(result.status, 0)
+  assert_true(output(result).contains("trap -- 'echo hi' INT\n"))
+  assert_true(output(result).contains("trap -- 'echo hi' EXIT\n"))
+}
+
+test "a subshell does not inherit a caught EXIT trap" {
+  let result = @exec.Shell::default().run_script("trap 'echo parent-exit' EXIT; (echo sub)")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "sub\nparent-exit\n")
+}
+
+test "background command sets dollar-bang and wait returns its status" {
+  let result = @exec.Shell::default().run_script("echo bg & p=$!; jobs; echo pid=$p; wait $p; echo status=$?; echo done")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "[1] Running\techo bg\npid=2\nbg\nstatus=0\ndone\n")
+}
+
+test "background wait reports a failing command status and removes the job" {
+  let result = @exec.Shell::default().run_script("false & wait $!; echo status=$?; jobs")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "status=1\n")
+}
+
+test "wait with no arguments completes all background jobs in order" {
+  let result = @exec.Shell::default().run_script("echo a & echo b & wait")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "a\nb\n")
+}
+
+test "kill terminates a pending background job with 128 plus the signal" {
+  let result = @exec.Shell::default().run_script("sleep 5 & kill -TERM %1; wait %1; echo status=$?")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "status=143\n")
+}
+
+test "jobs reports job state after kill and un-waited jobs are reaped at exit" {
+  let result = @exec.Shell::default().run_script("touch /tmp/bgfile & kill -TERM $!; jobs; echo late &")
+  assert_eq(result.status, 0)
+  let text = output(result)
+  assert_true(text.contains("[1] Done\ttouch /tmp/bgfile\n"))
+  assert_true(text.contains("late\n"))
+}
+
+test "un-waited background jobs still complete their VFS side effects" {
+  let shell = @exec.Shell::default()
+  let result = shell.run_script("echo value > /tmp/bgout &")
+  assert_eq(result.status, 0)
+  let data = shell.fs.read("/tmp/bgout") catch { _ => abort("missing background side effect") }
+  assert_eq(@utf8.decode_lossy(data), "value\n")
+}
+
+test "background jobs isolate shell variables from the parent" {
+  let result = @exec.Shell::default().run_script("X=parent; X=child echo $X & wait; echo $X")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "child\nparent\n")
+}
+
+test "trap rejects KILL and STOP because they cannot be caught" {
+  let result = @exec.Shell::default().run_script("trap 'echo no' KILL; echo status=$?")
+  assert_eq(result.status, 0)
+  assert_eq(output(result), "status=1\n")
+  assert_true(errors(result).contains("cannot be trapped"))
+}

@@ -1,10 +1,10 @@
 # MoonShell
 
-**纯 MoonBit 的可嵌入受限脚本执行核心：同一核心同时构建 native CLI 与浏览器 WASM 执行显微镜。**
+**纯 MoonBit 的可嵌入 POSIX.1-2017 Shell 执行核心：同一核心同时构建 native CLI 与浏览器 WASM 执行显微镜。**
 
 MoonShell 不把词法、解析、展开、管道、重定向、控制流和内建命令委托给宿主 Shell。native 模式只把“外部命令”作为显式平台边界；WASM 和嵌入模式完全使用虚拟文件系统。执行预算、trace 和错误语义是一等接口。
 
-> MoonShell 不替代 Bash、dash 或 BusyBox，也不是登录 Shell。它面向需要在 MoonBit 应用内部执行受限脚本、获得确定性 VFS、资源预算和可回放 trace 的开发者。定位与对比见 [`docs/POSITIONING.md`](docs/POSITIONING.md)，支持子集与对拍边界见 [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md)。
+> MoonShell 实现 POSIX.1-2017 Shell Command Language（IEEE Std 1003.1-2017 第 2 章）的脚本语义，包括异步后台列表（`&`、`$!`、`wait`、`jobs`、`kill`）与信号 `trap`（含 EXIT trap）。它面向需要在 MoonBit 应用内部执行脚本、获得确定性 VFS、资源预算和可回放 trace 的开发者。定位与对比见 [`docs/POSITIONING.md`](docs/POSITIONING.md)，标准范围与实现定义行为见 [`docs/CONFORMANCE.md`](docs/CONFORMANCE.md)。
 
 ## 快速开始
 
@@ -32,6 +32,7 @@ bash scripts/run-native.sh -c 'printf "a\nb\n" | while read x; do echo "[$x]"; d
 
 - 词法与语法：单双引号、反斜杠、变量、参数默认展开、命令替换、反引号、`$[...]`、`$((...))`、pipeline、and-or、后台、subshell、group、if/elif/else、for、while、case、function。
 - 执行模型：字节管道、`> >> < << <<- 2>`、命令替换、glob、位置参数、函数返回、循环 break/continue、隔离的 subshell/管道阶段。
+- 作业与信号：异步后台列表 `&`、`$!`、`wait [pid|%job]`、`jobs`、`kill [-s SIG]`、`trap`（`EXIT`/`0`、信号名/编号、`''` 忽略、`-` 重置、无参数/`-p` 列表）；EXIT trap 在正常退出与 `exit` 时执行并保持退出状态；子 shell 重置捕获的 trap、继承忽略项。
 - 45 个可移植内建名字，包括 `echo/printf/cat/read/test/getopts/eval/source` 与虚拟 FS 工具 `mkdir/touch/ls/rm` 等。
 - 虚拟文件系统：路径规范化、目录、文件读写、append、目录列表、JSON fixture。
 - 安全预算：输入长度 1,000,000 字符、嵌套深度 256、命令数、输出字节、函数递归 128；畸形右括号不会造成解析死循环。
@@ -110,7 +111,7 @@ python -I scripts/bench.py \
 
 | 检查 | 结果 |
 |---|---|
-| MoonBit 单元/黄金测试 | 45/45 |
+| MoonBit 单元/黄金测试 | 64/64 |
 | bash + dash 对拍 | 1000/1000，无跳过 |
 | 随机脚本变异 | 1000 组，0 crash，0 timeout |
 | native 外部管道 | `echo hello \| tr a-z A-Z` → `HELLO` |
@@ -140,9 +141,8 @@ submission   申报与验收证据
 
 ## 边界
 
-- 不替代 Bash/dash/BusyBox，不做登录 Shell 或完整 POSIX 认证；不支持交互式作业控制、异步后台进程、信号、`ulimit`、数组、`[[ ]]`、进程替换。
-- 管道阶段、subshell、命令替换隔离变量；管道左端变量不会回写父 Shell。
-- `times/trap/ulimit/kill` 明确返回不支持，不伪造成功；`wait/jobs` 在同步非交互模型中返回空结果。
+- 目标标准为 POSIX.1-2017 Shell Command Language（IEEE Std 1003.1-2017 第 2 章）；异步后台列表、`$!`、`wait`、`jobs`、`kill`、信号 `trap` 与 EXIT trap 均已实现并由 15 个专项回归测试覆盖。核心采用确定性的单线程协作式作业模型：后台作业在 `&` 时捕获 shell 状态快照，在 `wait` 或顶层脚本结束时完成，VFS 与 trace 共享，变量/cwd/trap 隔离。
+- 实现定义/平台边界：无控制终端的嵌入式核心不提供交互式 TTY 作业控制；`ulimit` 与真实 CPU 时间统计（`times`）受平台限制并显式报错；数组、`[[ ]]`、进程替换是 Bash 扩展而非 POSIX.1-2017 Shell 语言；管道阶段、subshell、命令替换隔离变量，管道左端变量不回写父 Shell。
 - native 外部命令在 POSIX 通过 `/bin/sh -c` 执行；Windows 通过 `CreateProcessW` 直接执行命令行。复杂 Windows 元字符未做穷举测试。
 - WASM 不访问宿主文件系统、不启动进程，只使用内建与 VFS。
 

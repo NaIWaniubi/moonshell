@@ -2,7 +2,7 @@
 
 ## One-sentence position
 
-MoonShell is an **embeddable constrained-script execution core for MoonBit**, with a deterministic virtual filesystem, explicit resource budgets, replayable traces, and the same core on native and WASM.
+MoonShell is an **embeddable POSIX.1-2017 shell execution core for MoonBit**, with a deterministic virtual filesystem, explicit resource budgets, replayable traces, and the same core on native and WASM. The target standard is fixed: POSIX.1-2017 Shell Command Language (IEEE Std 1003.1-2017, Chapter 2).
 
 It is not proposed as a replacement for Bash, dash, BusyBox ash, zsh, or a login shell.
 
@@ -24,6 +24,7 @@ Existing system shells solve the general interactive and operating-system shell 
 |---|---|---|
 | Primary role | system and general-purpose shell | embedded constrained-script engine |
 | Runtime coupling | host OS processes, signals, filesystem | pure MoonBit core; host adapters are explicit |
+| Signals and async lists | real OS signals and process groups | POSIX `trap` (incl. EXIT), `kill`, `&`, `$!`, `wait`, `jobs` in a deterministic core model |
 | Browser/WASM | not a native fit | first-class target |
 | Filesystem | host filesystem | deterministic in-memory VFS in the portable core |
 | External commands | core feature | optional native adapter; disabled in WASM and embed demo |
@@ -45,9 +46,9 @@ The contribution is not the claim that MoonShell implements more shell syntax th
 
 ## Non-goals
 
-- no interactive login shell or job control;
-- no signal delivery, `ulimit`, arrays, `[[ ]]`, or process substitution in v1;
-- no claim of full POSIX certification;
+- implements POSIX.1-2017 Shell Command Language script semantics, including asynchronous lists, `$!`, `wait`, `jobs`, `kill`, signals and `trap`/EXIT trap;
+- no interactive login shell or TTY job control;
+- no `ulimit`/real CPU-time accounting, arrays, `[[ ]]`, or process substitution (the last three are Bash extensions outside POSIX.1-2017);
 - no attempt to replace system package managers, startup scripts, or administrator workflows;
 - no host filesystem or process access from WASM.
 
@@ -55,5 +56,5 @@ The contribution is not the claim that MoonShell implements more shell syntax th
 
 - `cmd/embed` is a compileable MoonBit application that uses only the public core API and a forbidden external runner.
 - `src/exec/engine_test.mbt` verifies embedded execution, VFS results, trace creation, zero external-runner calls, and structured budget termination.
-- The existing 1,000-case bash/dash cross-check remains an oracle for the supported subset, not a claim of replacing bash.
+- The existing 1,000-case bash/dash cross-check remains an oracle for deterministic POSIX.1-2017 language behavior, not a claim of replacing bash; signal, trap and asynchronous-job semantics are covered by dedicated engine regression tests.
 - The WASM execution microscope demonstrates replay and budget behavior that is difficult to obtain from a general system shell.

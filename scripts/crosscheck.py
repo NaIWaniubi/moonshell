@@ -20,7 +20,7 @@ WHITELIST = [
     {"feature": "$$/$!", "reason": "进程标识不同，未纳入对拍"},
     {"feature": "$RANDOM", "reason": "随机数不可复现，未纳入对拍"},
     {"feature": "[[ ]] / 数组 / 进程替换", "reason": "bash 扩展，超出 POSIX 子集"},
-    {"feature": "作业控制 / 信号 / ulimit", "reason": "MoonShell 明确不支持，单独记录边界"},
+    {"feature": "交互式终端作业控制 / 真实信号交付 / ulimit", "reason": "实现定义或平台边界；信号、trap 与异步作业由 engine 专项回归覆盖"},
 ]
 
 

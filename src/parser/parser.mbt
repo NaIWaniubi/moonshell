@@ -526,12 +526,16 @@ fn Parser::list_until(self : Parser, stops : Array[String]) -> Array[Command] ra
     if stopped { break }
     commands.push(self.and_or())
     if self.starts(";;") { break }
+    let mut background = false
     if self.peek() == '&' && !self.starts("&&") {
       self.pos += 1
       let last = commands.pop().unwrap()
       commands.push(Command::Background(last))
+      background = true
     }
-    if self.peek() == ';' { self.pos += 1 }
+    if background {
+      // `&` is itself a list terminator in POSIX shell grammar.
+    } else if self.peek() == ';' { self.pos += 1 }
     else if self.peek() == '\n' { self.pos += 1 }
     else if self.pos < self.chars.length() && !self.keyword("then") && !self.keyword("do") && !self.keyword("else") && !self.keyword("elif") && !self.keyword("fi") && !self.keyword("done") && !self.keyword("esac") && self.peek() != '}' && self.peek() != ')' {
       raise self.error("expected command separator")

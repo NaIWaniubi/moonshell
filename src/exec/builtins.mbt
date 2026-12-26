@@ -237,6 +237,234 @@ fn print_vars(shell : Shell) -> CmdResult {
   ok(text)
 }
 
+fn builtin_trap(shell : Shell, args : Array[String]) -> CmdResult {
+  let mut start = 0
+  if args.length() == 0 {
+    return print_traps(shell)
+  }
+  if args[0] == "-p" {
+    return print_traps(shell)
+  }
+  if args[0] == "--" {
+    start = 1
+  }
+  if start >= args.length() {
+    return print_traps(shell)
+  }
+  let action = args[start]
+  let conditions = args[start + 1:].to_owned()
+  if conditions.length() == 0 {
+    match canonical_signal(action) {
+      Some(sig) => {
+        if sig == "KILL" || sig == "STOP" {
+          return error_result(1, "trap: " + sig + " cannot be trapped")
+        }
+        ignore(shell.traps.remove(sig))
+        return empty_ok()
+      }
+      None => return error_result(2, "trap: usage: trap [action condition ...]")
+    }
+  }
+  let mut status = 0
+  let mut err = ""
+  for cond in conditions {
+    match canonical_signal(cond) {
+      None => {
+        err += "trap: invalid signal: " + cond + "\n"
+        status = 2
+      }
+      Some(sig) => {
+        if sig == "KILL" || sig == "STOP" {
+          err += "trap: " + sig + " cannot be trapped\n"
+          status = 1
+        } else if action == "-" {
+          ignore(shell.traps.remove(sig))
+        } else {
+          shell.traps.set(sig, action)
+        }
+      }
+    }
+  }
+  if status != 0 {
+    return CmdResult::{ status, stdout: Bytes::from_array([]), stderr: @utf8.encode(err) }
+  }
+  empty_ok()
+}
+
+fn print_traps(shell : Shell) -> CmdResult {
+  let out = StringBuilder::StringBuilder()
+  for entry in signal_table() {
+    let name = entry.0
+    match shell.traps.get(name) {
+      Some(action) => {
+        out.write_string("trap -- '")
+        out.write_string(action)
+        out.write_string("' ")
+        out.write_string(name)
+        out.write_char('\n')
+      }
+      None => ()
+    }
+  }
+  ok(out.to_string())
+}
+
+fn builtin_wait(shell : Shell, args : Array[String]) -> CmdResult {
+  let out_parts : Array[Bytes] = []
+  let err_parts : Array[Bytes] = []
+  let mut status = 0
+  if args.length() == 0 {
+    let count = shell.jobs.length()
+    let mut i = 0
+    while i < count {
+      let res = shell.run_job_at(i)
+      out_parts.push(res.stdout)
+      err_parts.push(res.stderr)
+      i += 1
+    }
+    shell.jobs = []
+    return CmdResult::{ status: 0, stdout: bytes_concat(out_parts), stderr: bytes_concat(err_parts) }
+  }
+  for arg in args {
+    match shell.find_job_index(arg) {
+      Some(index) => {
+        let res = shell.run_job_at(index)
+        out_parts.push(res.stdout)
+        err_parts.push(res.stderr)
+        status = res.status
+        shell.remove_job_at(index)
+      }
+      None => {
+        err_parts.push(@utf8.encode("wait: pid " + arg + " is not a child of this shell\n"))
+        status = 127
+      }
+    }
+  }
+  CmdResult::{ status, stdout: bytes_concat(out_parts), stderr: bytes_concat(err_parts) }
+}
+
+fn builtin_jobs(shell : Shell, args : Array[String]) -> CmdResult {
+  let mut pid_only = false
+  let mut long = false
+  for arg in args {
+    if arg == "-p" {
+      pid_only = true
+    } else if arg == "-l" {
+      long = true
+    }
+  }
+  let out = StringBuilder::StringBuilder()
+  for job in shell.jobs {
+    if pid_only {
+      out.write_string(job.pid.to_string())
+      out.write_char('\n')
+    } else {
+      out.write_string("[")
+      out.write_string(job.job_id.to_string())
+      out.write_string("] ")
+      if long {
+        out.write_string(job.pid.to_string())
+        out.write_string(" ")
+      }
+      out.write_string(if job.state == "Running" { "Running" } else { "Done" })
+      out.write_string("\t")
+      out.write_string(job.command_text)
+      out.write_char('\n')
+    }
+  }
+  ok(out.to_string())
+}
+
+fn builtin_kill(shell : Shell, args : Array[String]) -> CmdResult {
+  if args.length() == 0 {
+    return error_result(2, "kill: usage: kill [-s signal | -signal] pid ...")
+  }
+  if args[0] == "-l" {
+    if args.length() > 1 {
+      let num = @string.parse_int(args[1]) catch { _ => -1 }
+      match signal_name(num) {
+        Some(name) => return ok(name + "\n")
+        None => return error_result(1, "kill: unknown signal: " + args[1])
+      }
+    }
+    let names = signal_table().filter(fn(entry) { entry.1 != 0 }).map(fn(entry) { entry.0 })
+    return ok(names.join(" ") + "\n")
+  }
+  let mut sig = "TERM"
+  let mut index = 0
+  if args[0] == "-s" || args[0] == "-n" {
+    if args.length() < 2 {
+      return error_result(2, "kill: -s requires a signal")
+    }
+    let raw = args[1]
+    if raw == "0" {
+      sig = "0"
+    } else {
+      match canonical_signal(raw) {
+        Some(s) => sig = s
+        None => return error_result(2, "kill: invalid signal: " + raw)
+      }
+    }
+    index = 2
+  } else if args[0].has_prefix("-") && args[0].length() > 1 && args[0] != "--" {
+    let raw = args[0][1:].to_owned()
+    if raw == "0" {
+      sig = "0"
+    } else {
+      match canonical_signal(raw) {
+        Some(s) => sig = s
+        None => return error_result(2, "kill: invalid signal: " + raw)
+      }
+    }
+    index = 1
+  } else if args[0] == "--" {
+    index = 1
+  }
+  if index >= args.length() {
+    return error_result(2, "kill: no pid specified")
+  }
+  let num = if sig == "0" { 0 } else { signal_number(sig).unwrap_or(15) }
+  let mut status = 0
+  let mut err = ""
+  for target in args[index:] {
+    if target == "1" {
+      if sig != "0" {
+        shell.pending_signals.push(sig)
+      }
+      continue
+    }
+    match shell.find_job_index(target) {
+      Some(job_index) => {
+        if sig != "0" {
+          let job = shell.jobs[job_index]
+          if job.state == "Running" {
+            let ignored = match job.ignored_traps.get(sig) {
+              Some(value) => value == ""
+              None => false
+            }
+            if !ignored {
+              // In the deterministic job model a signal terminates a pending
+              // job with the POSIX 128+signal status; KILL always does.
+              shell.jobs[job_index] = job_with_status(job, "Done", 128 + num)
+            }
+          } else {
+            err += "kill: " + target + ": no such process\n"
+            status = 1
+          }
+        }
+      }
+      None => {
+        err += "kill: " + target + ": no such process\n"
+        status = 1
+      }
+    }
+  }
+  if err != "" {
+    return CmdResult::{ status, stdout: Bytes::from_array([]), stderr: @utf8.encode(err) }
+  }
+  CmdResult::{ status, stdout: Bytes::from_array([]), stderr: Bytes::from_array([]) }
+}
+
 fn run_builtin(shell : Shell, name : String, args : Array[String], stdin : Bytes) -> CmdResult? {
   match name {
     ":" | "true" => Some(empty_ok())
@@ -364,12 +592,12 @@ fn run_builtin(shell : Shell, name : String, args : Array[String], stdin : Bytes
     "unalias" => { for arg in args { shell.aliases.remove(arg) }; Some(empty_ok()) }
     "umask" => { if args.length() > 0 { shell.umask = args[0] }; Some(ok(shell.umask + "\n")) }
     "times" => Some(error_result(1, "times: timing is unavailable in the portable core"))
-    "trap" => { if args.length() == 0 { Some(empty_ok()) } else { Some(error_result(1, "trap: signal handlers are unavailable in the portable core")) } }
-    "wait" => Some(empty_ok())
-    "jobs" => Some(empty_ok())
+    "trap" => Some(builtin_trap(shell, args))
+    "wait" => Some(builtin_wait(shell, args))
+    "jobs" => Some(builtin_jobs(shell, args))
     "ulimit" => Some(error_result(1, "ulimit: resource limits are unavailable in the portable core"))
     "hash" => Some(empty_ok())
-    "kill" => Some(error_result(1, "kill: signals are unavailable in the portable core"))
+    "kill" => Some(builtin_kill(shell, args))
     "local" => {
       if shell.function_depth == 0 { Some(error_result(1, "local: can only be used in a function")) } else {
         if args.length() >= 2 { shell.set_var(args[0], args[1]) }

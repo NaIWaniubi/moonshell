@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "MoonBitNine/moonshell/src/exec"
 
 import {
@@ -6,14 +6,15 @@ import {
   "MoonBitNine/moonshell/src/vfs",
   "moonbitlang/core/debug",
   "moonbitlang/core/hashmap",
+  "moonbitlang/core/json",
 }
 
 // Values
 pub fn builtin_names() -> Array[String]
 
-pub fn command_tree(Array[@parser.Command]) -> Json
+pub fn command_tree(Array[@parser.Command]) -> @json.Json
 
-pub fn command_tree_from_script(String) -> Json raise @parser.ParseError
+pub fn command_tree_from_script(String) -> @json.Json raise @parser.ParseError
 
 pub fn no_external(String, Array[String], Bytes, Int32) -> (Int32, Bytes, Bytes)
 
@@ -22,6 +23,7 @@ pub fn registry() -> @hashmap.HashMap[String, BuiltinSpec]
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
 pub(all) struct BudgetSnapshot {
   commands_run : Int32
   max_commands : Int32
@@ -31,26 +33,29 @@ pub(all) struct BudgetSnapshot {
   max_function_depth : Int32
   parse_depth : Int32
   max_parse_depth : Int32
-} derive(Eq, @debug.Debug)
+}
 pub fn BudgetSnapshot::equal(Self, Self) -> Bool
 pub fn BudgetSnapshot::not_equal(Self, Self) -> Bool
 pub fn BudgetSnapshot::to_repr(Self) -> @debug.Repr
 
+#derive(@debug.Debug)
 pub(all) struct BuiltinSpec {
   name : String
   run : (Shell, Array[String], Bytes) -> CmdResult?
-} derive(@debug.Debug)
+}
 pub fn BuiltinSpec::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct CmdResult {
   status : Int32
   stdout : Bytes
   stderr : Bytes
-} derive(Eq, @debug.Debug)
+}
 pub fn CmdResult::equal(Self, Self) -> Bool
 pub fn CmdResult::not_equal(Self, Self) -> Bool
 pub fn CmdResult::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct ExecResult {
   status : Int32
   stdout : Bytes
@@ -61,11 +66,37 @@ pub(all) struct ExecResult {
   output_bytes : Int32
   budgets : BudgetSnapshot
   termination_reason : String
-} derive(Eq, @debug.Debug)
+}
 pub fn ExecResult::equal(Self, Self) -> Bool
 pub fn ExecResult::not_equal(Self, Self) -> Bool
 pub fn ExecResult::to_repr(Self) -> @debug.Repr
 
+#derive(@debug.Debug)
+pub(all) struct Job {
+  pid : Int32
+  job_id : Int32
+  command : @parser.Command
+  command_text : String
+  stdin : Bytes
+  node_path : String
+  state : String
+  status : Int32
+  vars : @hashmap.HashMap[String, String]
+  funcs : @hashmap.HashMap[String, Array[@parser.Command]]
+  func_paths : @hashmap.HashMap[String, String]
+  aliases : @hashmap.HashMap[String, String]
+  readonly_vars : @hashmap.HashMap[String, Bool]
+  cwd : String
+  positional : Array[String]
+  umask : String
+  trace_stage : String
+  trace_stdout_visible : Bool
+  trace_stderr_visible : Bool
+  last_status : Int32
+  ignored_traps : @hashmap.HashMap[String, String]
+}
+
+#derive(@debug.Debug)
 pub(all) struct Shell {
   config : ShellConfig
   mut vars : @hashmap.HashMap[String, String]
@@ -96,7 +127,15 @@ pub(all) struct Shell {
   mut trace_stdout_visible : Bool
   mut trace_stderr_visible : Bool
   mut base_fs_revision : Int32
-} derive(@debug.Debug)
+  mut traps : @hashmap.HashMap[String, String]
+  mut jobs : Array[Job]
+  mut last_bg_pid : Int32
+  mut next_pid : Int32
+  mut next_job_id : Int32
+  mut pending_signals : Array[String]
+  mut in_trap : Bool
+  mut exit_trap_started : Bool
+}
 pub fn Shell::budget_snapshot(Self) -> BudgetSnapshot
 pub fn Shell::default() -> Self
 pub fn Shell::filesystem(Self) -> @vfs.MemoryFS
@@ -109,15 +148,17 @@ pub fn Shell::set_parse_depth(Self, Int32) -> Unit
 pub fn Shell::set_stdin(Self, Bytes) -> Unit
 pub fn Shell::to_repr(Self) -> @debug.Repr
 
+#derive(@debug.Debug)
 pub(all) struct ShellConfig {
   virtual_fs : Bool
   allow_external : Bool
   max_commands : Int32
   max_output_bytes : Int32
   external_runner : (String, Array[String], Bytes, Int32) -> (Int32, Bytes, Bytes)
-} derive(@debug.Debug)
+}
 pub fn ShellConfig::to_repr(Self) -> @debug.Repr
 
+#derive(Eq, @debug.Debug)
 pub(all) struct TraceEvent {
   kind : String
   detail : String
@@ -132,7 +173,7 @@ pub(all) struct TraceEvent {
   fs_revision : Int32
   budgets : BudgetSnapshot
   termination_reason : String
-} derive(Eq, @debug.Debug)
+}
 pub fn TraceEvent::equal(Self, Self) -> Bool
 pub fn TraceEvent::not_equal(Self, Self) -> Bool
 pub fn TraceEvent::to_repr(Self) -> @debug.Repr
