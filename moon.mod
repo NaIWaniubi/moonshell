@@ -1,10 +1,12 @@
 name = "NaIWaniubi/moonshell"
 
-version = "0.2.0"
+version = "0.2.1"
 
 readme = "README.md"
 
 license = "Apache-2.0"
+
+repository = "https://github.com/NaIWaniubi/moonshell"
 
 preferred_target = "native"
 
