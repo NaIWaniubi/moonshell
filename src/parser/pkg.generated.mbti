@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "MoonBitNine/moonshell/src/parser"
+package "NaIWaniubi/moonshell/src/parser"
 
 import {
   "moonbitlang/core/debug",

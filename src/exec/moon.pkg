@@ -1,6 +1,6 @@
 import {
-  "MoonBitNine/moonshell/src/parser" @parser,
-  "MoonBitNine/moonshell/src/vfs" @vfs,
+  "NaIWaniubi/moonshell/src/parser" @parser,
+  "NaIWaniubi/moonshell/src/vfs" @vfs,
   "moonbitlang/core/debug",
   "moonbitlang/core/hashmap",
   "moonbitlang/core/buffer",

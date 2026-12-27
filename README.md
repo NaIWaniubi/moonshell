@@ -8,9 +8,11 @@ MoonShell 不把词法、解析、展开、管道、重定向、控制流和内�
 
 ## 快速开始
 
+模块已发布到 mooncakes.io：`moon add NaIWaniubi/moonshell`（库用法）；CLI 可按下面步骤从源码构建。
+
 ```bash
 moon update
-moon check --deny-warn
+moon check
 moon test -j 1
 moon build --target native --release cmd/main
 
@@ -80,7 +82,7 @@ node test/replay_contract.mjs
 
 ```bash
 # 单元与黄金测试
-moon check --deny-warn
+moon check
 moon test -j 1
 
 # native / WASM

@@ -1,8 +1,8 @@
 // Generated file, DON'T EDIT IT
-package "MoonBitNine/moonshell/src/native"
+package "NaIWaniubi/moonshell/src/native"
 
 import {
-  "MoonBitNine/moonshell/src/exec",
+  "NaIWaniubi/moonshell/src/exec",
 }
 
 // Values

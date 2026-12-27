@@ -23,7 +23,7 @@ MoonShell 用纯 MoonBit 实现 POSIX.1-2017 Shell Command Language（IEEE Std 1
 
 ## 验证
 
-- MoonBit `moon check` 通过，单元/黄金测试 64/64（含 EXIT trap、信号 trap、异步后台、wait/jobs/kill 回归）。
+- MoonBit `moon check` 通过，单元/黄金测试 64/64（含 EXIT trap、信号 trap、异步后台、wait/jobs/kill 回归）；已发布到 mooncakes.io：`NaIWaniubi/moonshell@0.2.0`。
 - 1000 组确定性脚本与 bash、dash 的退出码/stdout/stderr 全部一致，无跳过。
 - 1000 组随机脚本变异：0 crash、0 timeout。
 - `moon run cmd/embed`：受限脚本在 VFS 中完成写入与读取，外部 runner 调用数为 0。

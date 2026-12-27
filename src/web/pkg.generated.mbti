@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "MoonBitNine/moonshell/src/web"
+package "NaIWaniubi/moonshell/src/web"
 
 // Values
 pub fn run_json(String) -> String

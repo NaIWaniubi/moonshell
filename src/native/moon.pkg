@@ -1,5 +1,5 @@
 import {
-  "MoonBitNine/moonshell/src/exec" @exec,
+  "NaIWaniubi/moonshell/src/exec" @exec,
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/x/fs" @fs,

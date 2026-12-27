@@ -1,9 +1,9 @@
 // Generated file, DON'T EDIT IT
-package "MoonBitNine/moonshell/src/exec"
+package "NaIWaniubi/moonshell/src/exec"
 
 import {
-  "MoonBitNine/moonshell/src/parser",
-  "MoonBitNine/moonshell/src/vfs",
+  "NaIWaniubi/moonshell/src/parser",
+  "NaIWaniubi/moonshell/src/vfs",
   "moonbitlang/core/debug",
   "moonbitlang/core/hashmap",
   "moonbitlang/core/json",
